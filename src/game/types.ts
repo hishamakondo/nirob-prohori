@@ -255,7 +255,7 @@ export const HEADMASTER_REMINDER_LINES: DialogueLine[] = [
 
 export const REPORT_VICTORY_LINES: DialogueLine[] = [
   {
-    speaker: 'ওসি রহমান',
+    speaker: 'ওসি কামাল',
     role: 'পুলিশ ফাঁড়ি',
     character: 'police',
     text: 'দারুণ সাহস আর বুদ্ধিমত্তার পরিচয় দিয়েছ, রাফি! এই ছবি আর দুটি গোপন সূত্র আমাদের চক্রটির পুরো রুট শনাক্ত করতে সাহায্য করবে।',

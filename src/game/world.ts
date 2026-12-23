@@ -257,7 +257,7 @@ export function createStaticNpcs(): StaticNpc[] {
     },
     {
       id: 'police',
-      name: 'ওসি রহমান',
+      name: 'ওসি কামাল',
       roleLabel: 'পুলিশ ফাঁড়ি',
       x: 315,
       y: 318,

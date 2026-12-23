@@ -21,6 +21,7 @@ import {
   toBengaliDigits,
 } from '../game/types';
 import { getCharacterTickPitch } from '../game/voice';
+import { InvestigationBoardTab, SceneCardsTab } from './InvestigationBoard';
 
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -275,7 +276,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
               <div>
                 <p className="font-bold text-[#f4efe6]">কথা / সূত্র (Space)</p>
                 <p className="mt-0.5 text-xs text-[#cbd5e1]">
-                  শফিকুল স্যার, ওসি রহমান বা চিরকুটের পাশে গিয়ে Space চেপে কথা বলুন ও সূত্র সংগ্রহ করুন।
+                  শফিকুল স্যার, ওসি কামাল বা চিরকুটের পাশে গিয়ে Space চেপে কথা বলুন ও সূত্র সংগ্রহ করুন।
                 </p>
               </div>
             </div>
@@ -316,11 +317,12 @@ export const EvidenceLogModal: React.FC<EvidenceLogModalProps> = ({
   clues,
   onClose,
 }) => {
+  const [tab, setTab] = useState<'evidence' | 'scenes' | 'board'>('evidence');
   const collectedCount = clues.filter((c) => c.collected).length;
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#060a12]/82 p-4 backdrop-blur-sm">
-      <div className="max-h-[88vh] w-full max-w-2xl animate-modal overflow-y-auto rounded-2xl border-2 border-[#f4efe6]/20 bg-[#0a101c]/95 p-5 shadow-2xl md:p-7">
+      <div className="max-h-[90vh] w-full max-w-4xl animate-modal overflow-y-auto rounded-2xl border-2 border-[#f4efe6]/20 bg-[#0a101c]/95 p-5 shadow-2xl md:p-7">
         <div className="flex items-start justify-between gap-4 border-b border-[#f4efe6]/12 pb-4">
           <div>
             <h2 className="font-display text-2xl font-bold text-[#f4efe6]">প্রমাণ নোট</h2>
@@ -338,74 +340,131 @@ export const EvidenceLogModal: React.FC<EvidenceLogModalProps> = ({
           </button>
         </div>
 
-        {/* Photographic Evidence */}
+        {/* Clean Segmented Tabs */}
+        <div
+          role="tablist"
+          aria-label="প্রমাণ নোট বিভাগ"
+          className="mt-4 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#f4efe6]/14 bg-[#0d1422] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'evidence'}
+            onClick={() => setTab('evidence')}
+            className={`whitespace-nowrap rounded-lg px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
+              tab === 'evidence'
+                ? 'bg-[#f5a623] text-[#141a18]'
+                : 'text-[#cbd5e1] hover:bg-[#f4efe6]/10 hover:text-white'
+            }`}
+          >
+            সংগৃহীত প্রমাণ
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'scenes'}
+            onClick={() => setTab('scenes')}
+            className={`whitespace-nowrap rounded-lg px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
+              tab === 'scenes'
+                ? 'bg-[#f5a623] text-[#141a18]'
+                : 'text-[#cbd5e1] hover:bg-[#f4efe6]/10 hover:text-white'
+            }`}
+          >
+            দৃশ্যপট
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'board'}
+            onClick={() => setTab('board')}
+            className={`whitespace-nowrap rounded-lg px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
+              tab === 'board'
+                ? 'bg-[#38bdf8] text-[#08131d]'
+                : 'text-[#cbd5e1] hover:bg-[#f4efe6]/10 hover:text-white'
+            }`}
+          >
+            তদন্ত বোর্ড
+          </button>
+        </div>
+
         <div className="mt-5">
-          <div className="mb-2 flex items-center gap-2 text-sm font-bold text-[#fbbf24]">
-            <Camera className="h-4 w-4" />
-            <span>খেয়াঘাটের গোপন ছবি</span>
-          </div>
-          {photo ? (
-            <div className="overflow-hidden rounded-xl border border-[#f4efe6]/18 bg-[#0e1522]">
-              {photo.dataUrl ? (
-                <img
-                  src={photo.dataUrl}
-                  alt="খেয়াঘাটের গোপন সাক্ষাতের ছবি"
-                  className="w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-40 items-center justify-center text-sm text-[#cbd5e1]">
-                  ছবি সংরক্ষিত হয়েছে
+          {tab === 'evidence' && (
+            <>
+              <div>
+                <div className="mb-2 flex items-center gap-2 text-sm font-bold text-[#fbbf24]">
+                  <Camera className="h-4 w-4" />
+                  <span>খেয়াঘাটের গোপন ছবি</span>
                 </div>
-              )}
-              <div className="p-3.5">
-                <p className="text-sm leading-relaxed text-[#f4efe6]">{photo.caption}</p>
-                <p className="mt-1 text-xs text-[#94a3b8]">{photo.capturedAtLabel}</p>
+                {photo ? (
+                  <div className="overflow-hidden rounded-xl border border-[#f4efe6]/18 bg-[#0e1522]">
+                    {photo.dataUrl ? (
+                      <img
+                        src={photo.dataUrl}
+                        alt="খেয়াঘাটের গোপন সাক্ষাতের ছবি"
+                        className="w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-40 items-center justify-center text-sm text-[#cbd5e1]">
+                        ছবি সংরক্ষিত হয়েছে
+                      </div>
+                    )}
+                    <div className="p-3.5">
+                      <p className="text-sm leading-relaxed text-[#f4efe6]">{photo.caption}</p>
+                      <p className="mt-1 text-xs text-[#94a3b8]">{photo.capturedAtLabel}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-[#f4efe6]/25 bg-[#101827] px-5 py-8 text-center text-sm text-[#cbd5e1]">
+                    এখনও কোনো ছবি তোলা হয়নি। খেয়াঘাটের বাঁশঝাড়ে লুকিয়ে থেকে সাক্ষাতের সময় E বাটনে চাপ দিন।
+                  </div>
+                )}
               </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-[#f4efe6]/25 bg-[#101827] px-5 py-8 text-center text-sm text-[#cbd5e1]">
-              এখনও কোনো ছবি তোলা হয়নি। খেয়াঘাটের বাঁশঝাড়ে লুকিয়ে থেকে সাক্ষাতের সময় E বাটনে চাপ দিন।
-            </div>
+
+              <div className="mt-6">
+                <div className="mb-2 flex items-center gap-2 text-sm font-bold text-[#fbbf24]">
+                  <FileText className="h-4 w-4" />
+                  <span>সংগৃহীত গোপন সূত্র</span>
+                </div>
+                <div className="space-y-3">
+                  {clues.map((clue) => (
+                    <div
+                      key={clue.id}
+                      className="rounded-xl border border-[#f4efe6]/14 bg-[#101827] p-4"
+                    >
+                      {clue.collected ? (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-bold text-[#f4efe6]">{clue.title}</h3>
+                            <span className="flex items-center gap-1 text-xs font-semibold text-[#8ef0c0]">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              পাওয়া গেছে
+                            </span>
+                          </div>
+                          <p className="mt-2 font-display text-sm leading-relaxed text-[#fde68a]">
+                            {clue.quote}
+                          </p>
+                          <p className="mt-1.5 text-xs text-[#cbd5e1]">{clue.summary}</p>
+                        </>
+                      ) : (
+                        <p className="text-sm text-[#94a3b8]">
+                          অজানা সূত্র · স্থান: {clue.locationLabel}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === 'scenes' && <SceneCardsTab />}
+
+          {tab === 'board' && (
+            <InvestigationBoardTab hasPhoto={Boolean(photo)} clues={clues} />
           )}
         </div>
 
-        {/* Clue Notes */}
-        <div className="mt-6">
-          <div className="mb-2 flex items-center gap-2 text-sm font-bold text-[#fbbf24]">
-            <FileText className="h-4 w-4" />
-            <span>সংগৃহীত গোপন সূত্র</span>
-          </div>
-          <div className="space-y-3">
-            {clues.map((clue) => (
-              <div
-                key={clue.id}
-                className="rounded-xl border border-[#f4efe6]/14 bg-[#101827] p-4"
-              >
-                {clue.collected ? (
-                  <>
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold text-[#f4efe6]">{clue.title}</h3>
-                      <span className="flex items-center gap-1 text-xs font-semibold text-[#8ef0c0]">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        পাওয়া গেছে
-                      </span>
-                    </div>
-                    <p className="mt-2 font-display text-sm leading-relaxed text-[#fde68a]">
-                      {clue.quote}
-                    </p>
-                    <p className="mt-1.5 text-xs text-[#cbd5e1]">{clue.summary}</p>
-                  </>
-                ) : (
-                  <p className="text-sm text-[#94a3b8]">
-                    অজানা সূত্র · স্থান: {clue.locationLabel}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-6 flex justify-end">
+        <div className="mt-6 flex justify-end border-t border-[#f4efe6]/10 pt-4">
           <button
             type="button"
             onClick={onClose}
