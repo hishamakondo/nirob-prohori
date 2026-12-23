@@ -206,7 +206,8 @@ export class GameEngine {
   constructor(
     canvas: HTMLCanvasElement,
     callbacks: EngineCallbacks,
-    initialMuted = false
+    initialMuted = false,
+    initialVolume = 0.78
   ) {
     this.canvas = canvas;
     const context = canvas.getContext('2d');
@@ -215,7 +216,7 @@ export class GameEngine {
     }
     this.ctx = context;
     this.callbacks = callbacks;
-    this.sound = new SoundEngine(initialMuted);
+    this.sound = new SoundEngine(initialMuted, initialVolume);
 
     this.initAmbientProps();
     this.handleResize();
@@ -298,7 +299,7 @@ export class GameEngine {
     this.keys.add(code);
 
     if (this.phase === GamePhase.DIALOGUE) {
-      if (code === 'KeyE' || code === 'Space' || code === 'Enter') {
+      if (code === 'Space' || code === 'Enter') {
         this.advanceDialogue();
       }
       return;
@@ -311,9 +312,18 @@ export class GameEngine {
       return;
     }
 
+    if (this.phase === GamePhase.RULES) {
+      if (code === 'Escape' || code === 'KeyH') {
+        this.closeRules();
+      }
+      return;
+    }
+
     if (this.phase === GamePhase.PLAYING) {
-      if (code === 'KeyE' || code === 'Space') {
-        this.triggerPrimaryAction();
+      if (code === 'KeyE') {
+        this.triggerCameraAction();
+      } else if (code === 'Space') {
+        this.triggerInspectAction();
       } else if (code === 'Tab' || code === 'KeyL') {
         e.preventDefault();
         this.openEvidenceLog();
@@ -355,6 +365,7 @@ export class GameEngine {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.sound.destroy();
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onWindowBlur);
@@ -445,6 +456,28 @@ export class GameEngine {
     const muted = this.sound.toggleMute();
     this.pushHud(true);
     return muted;
+  }
+
+  public setVolume(vol: number): void {
+    this.sound.unlock();
+    this.sound.setVolume(vol);
+    this.pushHud(true);
+  }
+
+  public openRules(): void {
+    if (this.phase !== GamePhase.PLAYING) return;
+    this.sound.unlock();
+    this.sound.playDialogueBlip();
+    this.phase = GamePhase.RULES;
+    this.keys.clear();
+    this.pushHud(true);
+  }
+
+  public closeRules(): void {
+    if (this.phase !== GamePhase.RULES) return;
+    this.sound.playDialogueBlip();
+    this.phase = GamePhase.PLAYING;
+    this.pushHud(true);
   }
 
   public openEvidenceLog(): void {
@@ -550,57 +583,8 @@ export class GameEngine {
     return dist(this.rafi.x, this.rafi.y, MEETING_POINT.x, MEETING_POINT.y) <= CAMERA_RANGE;
   }
 
-  private getCurrentInteractPrompt(): InteractPrompt | null {
+  private getCameraPrompt(): InteractPrompt | null {
     if (this.phase !== GamePhase.PLAYING) return null;
-
-    const headmaster = this.staticNpcs.find((n) => n.id === 'headmaster');
-    const police = this.staticNpcs.find((n) => n.id === 'police');
-
-    // Step 1: Talk to Headmaster
-    if (headmaster && dist(this.rafi.x, this.rafi.y, headmaster.x, headmaster.y) < INTERACT_RANGE) {
-      if (this.missionStep === MissionStep.TALK_HEADMASTER) {
-        return {
-          id: 'talk_headmaster',
-          label: 'স্যারের সাথে কথা বলুন',
-          keyHint: 'E',
-          kind: 'talk',
-          canExecute: true,
-        };
-      }
-      if (this.missionStep === MissionStep.REPORT_BACK) {
-        return {
-          id: 'report_headmaster',
-          label: 'স্যারের কাছে প্রমাণ জমা দিন',
-          keyHint: 'E',
-          kind: 'report',
-          canExecute: true,
-        };
-      }
-      return {
-        id: 'remind_headmaster',
-        label: 'পরামর্শ নিন',
-        keyHint: 'E',
-        kind: 'talk',
-        canExecute: true,
-      };
-    }
-
-    // Report to Police Outpost
-    if (
-      police &&
-      this.missionStep === MissionStep.REPORT_BACK &&
-      dist(this.rafi.x, this.rafi.y, police.x, police.y) < INTERACT_RANGE + 12
-    ) {
-      return {
-        id: 'report_police',
-        label: 'পুলিশ ফাঁড়িতে প্রমাণ জমা দিন',
-        keyHint: 'E',
-        kind: 'report',
-        canExecute: true,
-      };
-    }
-
-    // Camera photo opportunity at river ghat
     if (
       this.missionStep === MissionStep.TAIL_AND_PHOTO &&
       !this.evidencePhoto &&
@@ -609,21 +593,70 @@ export class GameEngine {
       const active = this.isMeetingActive();
       return {
         id: 'camera_ghat',
-        label: active ? 'গোপন সাক্ষাতের ছবি তুলুন!' : 'বাহকের আসার অপেক্ষা করুন...',
+        label: active ? 'ছবি তুলুন!' : 'সাক্ষাতের অপেক্ষা...',
         keyHint: 'E',
         kind: 'camera',
         canExecute: active,
       };
     }
+    return null;
+  }
 
-    // Uncollected clue notes (available once mission briefing is done)
+  private getInspectPrompt(): InteractPrompt | null {
+    if (this.phase !== GamePhase.PLAYING) return null;
+
+    const headmaster = this.staticNpcs.find((n) => n.id === 'headmaster');
+    const police = this.staticNpcs.find((n) => n.id === 'police');
+
+    if (headmaster && dist(this.rafi.x, this.rafi.y, headmaster.x, headmaster.y) < INTERACT_RANGE) {
+      if (this.missionStep === MissionStep.TALK_HEADMASTER) {
+        return {
+          id: 'talk_headmaster',
+          label: 'স্যারের সাথে কথা বলুন',
+          keyHint: 'Space',
+          kind: 'talk',
+          canExecute: true,
+        };
+      }
+      if (this.missionStep === MissionStep.REPORT_BACK) {
+        return {
+          id: 'report_headmaster',
+          label: 'প্রমাণ জমা দিন',
+          keyHint: 'Space',
+          kind: 'report',
+          canExecute: true,
+        };
+      }
+      return {
+        id: 'remind_headmaster',
+        label: 'পরামর্শ নিন',
+        keyHint: 'Space',
+        kind: 'talk',
+        canExecute: true,
+      };
+    }
+
+    if (
+      police &&
+      this.missionStep === MissionStep.REPORT_BACK &&
+      dist(this.rafi.x, this.rafi.y, police.x, police.y) < INTERACT_RANGE + 14
+    ) {
+      return {
+        id: 'report_police',
+        label: 'পুলিশ ফাঁড়িতে জমা দিন',
+        keyHint: 'Space',
+        kind: 'report',
+        canExecute: true,
+      };
+    }
+
     if (this.missionStep !== MissionStep.TALK_HEADMASTER) {
       for (const clue of this.clues) {
         if (!clue.collected && dist(this.rafi.x, this.rafi.y, clue.x, clue.y) < INTERACT_RANGE) {
           return {
             id: clue.id,
-            label: 'গোপন সূত্র সংগ্রহ করুন',
-            keyHint: 'E',
+            label: 'গোপন সূত্র সংগ্রহ',
+            keyHint: 'Space',
             kind: 'clue',
             canExecute: true,
           };
@@ -634,18 +667,35 @@ export class GameEngine {
     return null;
   }
 
-  public triggerPrimaryAction(): void {
+  public triggerCameraAction(): void {
+    this.sound.unlock();
+    if (this.phase !== GamePhase.PLAYING) return;
+    const camPrompt = this.getCameraPrompt();
+    if (camPrompt && camPrompt.canExecute) {
+      this.captureGhatPhoto();
+      return;
+    }
+    if (this.evidencePhoto) {
+      this.showToast('খেয়াঘাটের প্রমাণ ছবি ইতিমধ্যেই তোলা হয়ে গেছে');
+    } else if (this.missionStep === MissionStep.TALK_HEADMASTER) {
+      this.showToast('প্রথমে বটগাছের নিচে শফিকুল স্যারের সাথে Space চেপে কথা বলুন');
+    } else if (this.isInCameraRange()) {
+      this.showToast('মন্টু মাঝির সাথে দেখা করলে সাথে সাথে E চেপে ছবি তুলুন');
+    } else {
+      this.showToast('খেয়াঘাটের বাঁশঝাড় বা নৌকার আড়ালে গিয়ে ছবি তুলুন (E)');
+    }
+  }
+
+  public triggerInspectAction(): void {
     this.sound.unlock();
     if (this.phase === GamePhase.DIALOGUE) {
       this.advanceDialogue();
       return;
     }
-    const prompt = this.getCurrentInteractPrompt();
+    if (this.phase !== GamePhase.PLAYING) return;
+    const prompt = this.getInspectPrompt();
     if (!prompt) {
-      // Allow subtle feedback if player taps camera button early near ghat
-      if (this.missionStep === MissionStep.TAIL_AND_PHOTO && !this.evidencePhoto) {
-        this.showToast('সন্দেহভাজন মাঝির সাথে দেখা করলে ছবি তুলতে পারবেন');
-      }
+      this.showToast('কথা বলা বা সূত্র সংগ্রহের জন্য কাছাকাছি গিয়ে Space চাপুন');
       return;
     }
 
@@ -655,8 +705,6 @@ export class GameEngine {
       this.startDialogue('headmaster_reminder', HEADMASTER_REMINDER_LINES, 'hint_only');
     } else if (prompt.id === 'report_headmaster' || prompt.id === 'report_police') {
       this.startDialogue('report_victory', REPORT_VICTORY_LINES, 'finish_chapter');
-    } else if (prompt.id === 'camera_ghat' && prompt.canExecute) {
-      this.captureGhatPhoto();
     } else if (prompt.kind === 'clue') {
       const clue = this.clues.find((c) => c.id === prompt.id);
       if (clue && !clue.collected) {
@@ -667,9 +715,11 @@ export class GameEngine {
           this.missionStep = MissionStep.REPORT_BACK;
           this.showToast('সব প্রমাণ পাওয়া গেছে! শফিকুল স্যার বা পুলিশ ফাঁড়িতে ফিরুন');
         } else if (collectedCount >= this.clues.length && !this.evidencePhoto) {
-          this.showToast('২টি সূত্র সংগ্রহ সম্পন্ন! এখন খেয়াঘাটের ছবি তুলুন');
+          this.showToast('২টি সূত্র সংগ্রহ সম্পন্ন! এখন খেয়াঘাটের ছবি তুলুন (E)');
         } else {
-          this.showToast(`সূত্র সংগৃহীত (${toBengaliDigits(collectedCount)}/${toBengaliDigits(this.clues.length)}) — প্রমাণ নথিতে দেখুন`);
+          this.showToast(
+            `সূত্র সংগৃহীত (${toBengaliDigits(collectedCount)}/${toBengaliDigits(this.clues.length)}) — প্রমাণ নোটে দেখুন`
+          );
         }
         this.pushHud(true);
       }
@@ -1128,11 +1178,13 @@ export class GameEngine {
       if (this.suspicion > this.peakSuspicion) {
         this.peakSuspicion = this.suspicion;
       }
-      this.sound.tickSuspicionPulse(this.suspicion);
     } else {
       const coolRate = this.rafi.inCover ? 26 : 16;
       this.suspicion = Math.max(0, this.suspicion - coolRate * dt);
     }
+
+    // Dynamically shift bamboo flute vs tense heartbeat pulse based on suspicion
+    this.sound.setSuspicionLevel(this.suspicion);
 
     if (this.suspicion >= 100) {
       this.suspicion = 100;
@@ -1163,10 +1215,12 @@ export class GameEngine {
       hasPhoto: Boolean(this.evidencePhoto),
       meetingActive: this.isMeetingActive(),
       inCameraRange: this.isInCameraRange(),
-      interactPrompt: this.getCurrentInteractPrompt(),
+      cameraPrompt: this.getCameraPrompt(),
+      inspectPrompt: this.getInspectPrompt(),
       caughtHint: this.caughtHint,
       toastText: this.toastText,
       muted: this.sound.isMuted(),
+      masterVolume: this.sound.getVolume(),
       photo: this.evidencePhoto,
       clues: this.clues.map((c) => ({ ...c })),
       elapsedSeconds: Math.round(this.missionTimer),

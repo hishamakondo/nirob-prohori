@@ -3,6 +3,7 @@ export enum GamePhase {
   PLAYING = 'PLAYING',
   DIALOGUE = 'DIALOGUE',
   EVIDENCE_LOG = 'EVIDENCE_LOG',
+  RULES = 'RULES',
   CAUGHT = 'CAUGHT',
   VICTORY = 'VICTORY',
 }
@@ -14,6 +15,15 @@ export enum MissionStep {
   REPORT_BACK = 'REPORT_BACK',
   COMPLETED = 'COMPLETED',
 }
+
+export type CharacterVoiceId = 'rafi' | 'headmaster' | 'police' | 'narrator';
+
+export const CHARACTER_PORTRAITS: Record<CharacterVoiceId, string> = {
+  rafi: '/src/assets/images/portrait_rafi_1798026664047.jpg',
+  headmaster: '/src/assets/images/portrait_headmaster_1798026662447.jpg',
+  police: '/src/assets/images/portrait_police_oc_1798026663206.jpg',
+  narrator: '/src/assets/images/portrait_narrator_1798026665355.jpg',
+};
 
 export interface Vec2 {
   x: number;
@@ -85,7 +95,7 @@ export interface SuspectNpc {
   lungiColor: string;
   hairColor: string;
   hasGamcha?: boolean;
-  alertLevel: number; // 0..1 local visual cue
+  alertLevel: number;
 }
 
 export interface StaticNpc {
@@ -119,6 +129,7 @@ export interface EvidencePhoto {
 export interface DialogueLine {
   speaker: string;
   role: string;
+  character: CharacterVoiceId;
   text: string;
 }
 
@@ -132,7 +143,7 @@ export interface ActiveDialogue {
 export interface InteractPrompt {
   id: string;
   label: string;
-  keyHint: string;
+  keyHint: 'E' | 'Space';
   kind: 'talk' | 'camera' | 'clue' | 'report';
   canExecute: boolean;
 }
@@ -140,7 +151,7 @@ export interface InteractPrompt {
 export interface HudSnapshot {
   phase: GamePhase;
   missionStep: MissionStep;
-  suspicion: number; // 0..100
+  suspicion: number;
   peakSuspicion: number;
   inCover: boolean;
   isSneaking: boolean;
@@ -150,10 +161,12 @@ export interface HudSnapshot {
   hasPhoto: boolean;
   meetingActive: boolean;
   inCameraRange: boolean;
-  interactPrompt: InteractPrompt | null;
+  cameraPrompt: InteractPrompt | null;
+  inspectPrompt: InteractPrompt | null;
   caughtHint: string;
   toastText: string | null;
   muted: boolean;
+  masterVolume: number;
   photo: EvidencePhoto | null;
   clues: ClueNote[];
   elapsedSeconds: number;
@@ -161,11 +174,15 @@ export interface HudSnapshot {
 
 export interface SavedProgress {
   chapterCompleted: boolean;
-  bestStealthScore: number; // 100 - peakSuspicion
+  bestStealthScore: number;
   bestTimeSeconds: number | null;
   savedPhoto: EvidencePhoto | null;
   savedClueIds: string[];
   muted: boolean;
+  masterVolume: number;
+  voiceEnabled: boolean;
+  enhancedTtsEnabled: boolean;
+  showTouchControls: boolean;
   timesPlayed: number;
 }
 
@@ -176,22 +193,22 @@ export const MISSION_LABELS: Record<MissionStep, { stepNum: string; title: strin
   [MissionStep.TALK_HEADMASTER]: {
     stepNum: 'ধাপ ১/৩',
     title: 'শফিকুল স্যারের সাথে কথা বলুন',
-    detail: 'বটগাছের নিচে প্রধান শিক্ষকের কাছে যান',
+    detail: 'বটগাছের নিচে গিয়ে Space চেপে কথা বলুন',
   },
   [MissionStep.TAIL_AND_PHOTO]: {
     stepNum: 'ধাপ ২/৩',
     title: 'খেয়াঘাটের গোপন সাক্ষাতের ছবি তুলুন',
-    detail: 'বাঁশঝাড়ে লুকিয়ে থেকে মাঝি ও সন্দেহভাজনের ছবি তুলুন',
+    detail: 'বাঁশঝাড়ে লুকিয়ে থেকে সাক্ষাতের সময় E চাপুন',
   },
   [MissionStep.COLLECT_CLUES]: {
     stepNum: 'ধাপ ৩/৩',
     title: '২টি গোপন সূত্র সংগ্রহ করুন',
-    detail: 'ঝলমলে আলোর চিহ্ন অনুসরণ করে চিরকুট ও খাতা নিন',
+    detail: 'আলোকিত চিরকুট ও খাতার পাশে গিয়ে Space চাপুন',
   },
   [MissionStep.REPORT_BACK]: {
     stepNum: 'চূড়ান্ত ধাপ',
     title: 'প্রমাণ জমা দিন',
-    detail: 'শফিকুল স্যার অথবা পুলিশ ফাঁড়িতে গিয়ে সব প্রমাণ দিন',
+    detail: 'শফিকুল স্যার অথবা পুলিশ ফাঁড়িতে Space চাপুন',
   },
   [MissionStep.COMPLETED]: {
     stepNum: 'সম্পন্ন',
@@ -204,22 +221,26 @@ export const HEADMASTER_BRIEFING_LINES: DialogueLine[] = [
   {
     speaker: 'শফিকুল স্যার',
     role: 'প্রধান শিক্ষক',
+    character: 'headmaster',
     text: 'রাফি, ভালো সময়ে এসেছ বাবা। তোমার বন্ধু সাব্বিরকে নিয়ে আমি খুব চিন্তিত—কয়েকদিন ধরে সে সন্ধ্যায় খেয়াঘাটের দিকে যাচ্ছে।',
   },
   {
     speaker: 'শফিকুল স্যার',
     role: 'প্রধান শিক্ষক',
+    character: 'headmaster',
     text: 'গ্রামের একটি গোপন চক্র তরুণদের ফাঁদে ফেলার চেষ্টা করছে। আমাদের কোনো ঝুঁকি নেওয়া যাবে না—না কোনো ঝগড়া, না মুখোমুখি তর্ক।',
   },
   {
     speaker: 'রাফি',
     role: 'দশম শ্রেণির ছাত্র',
-    text: 'চিন্তা করবেন না স্যার, আমি সাব্বিরকে একা ছাড়ব না। আমার কাছে পুরোনো ক্যামেরা ফোনটা আছে—লুকিয়ে প্রমাণ তুলে আনব।',
+    character: 'rafi',
+    text: 'চিন্তা করবেন না স্যার, আমি সাব্বিরকে একা ছাড়ব না। আমার কাছে ক্যামেরাটা আছে—লুকিয়ে প্রমাণ তুলে আনব।',
   },
   {
     speaker: 'শফিকুল স্যার',
     role: 'প্রধান শিক্ষক',
-    text: 'সাবধানে যাও! চায়ের দোকানের সামনে থেকে এক সন্দেহভাজন লোক প্রতিদিন সন্ধ্যার পর খেয়াঘাটে মাঝির সাথে দেখা করে। বাঁশঝাড় বা খড়ের গাদায় লুকিয়ে তার ছবি তোলো, তারপর আশপাশের ২টি গোপন সূত্র সংগ্রহ করে আমার বা পুলিশ ফাঁড়িতে ফিরে এসো।',
+    character: 'headmaster',
+    text: 'সাবধানে যাও! চায়ের দোকানের সামনে থেকে মন্টু সন্ধ্যার পর খেয়াঘাটে মাঝির সাথে দেখা করে। বাঁশঝাড়ে লুকিয়ে E চেপে তার ছবি তোলো, তারপর ২টি গোপন সূত্র Space চেপে নিয়ে আমার বা পুলিশ ফাঁড়িতে এসো।',
   },
 ];
 
@@ -227,31 +248,35 @@ export const HEADMASTER_REMINDER_LINES: DialogueLine[] = [
   {
     speaker: 'শফিকুল স্যার',
     role: 'প্রধান শিক্ষক',
-    text: 'সন্ধ্যার অন্ধকার ঘনিয়ে আসছে। Shift চেপে আস্তে চলো, আর বাঁশঝাড়ে লুকিয়ে থেকে ক্যামেরা বাটন (E) দিয়ে ঘাটের ছবি তোলো।',
+    character: 'headmaster',
+    text: 'সন্ধ্যার অন্ধকার ঘনিয়ে আসছে। Shift চেপে নিঃশব্দে চলো, বাঁশঝাড়ে লুকিয়ে E চেপে ঘাটের ছবি তোলো এবং Space চেপে সূত্র সংগ্রহ করো।',
   },
 ];
 
 export const REPORT_VICTORY_LINES: DialogueLine[] = [
   {
-    speaker: 'শফিকুল স্যার ও ওসি কামাল',
-    role: 'বিদ্যালয় ও পুলিশ ফাঁড়ি',
+    speaker: 'ওসি রহমান',
+    role: 'পুলিশ ফাঁড়ি',
+    character: 'police',
     text: 'দারুণ সাহস আর বুদ্ধিমত্তার পরিচয় দিয়েছ, রাফি! এই ছবি আর দুটি গোপন সূত্র আমাদের চক্রটির পুরো রুট শনাক্ত করতে সাহায্য করবে।',
   },
   {
-    speaker: 'ওসি কামাল',
-    role: 'পুলিশ ফাঁড়ি',
-    text: 'আজ রাতেই আমরা ঘাটে অভিযান চালিয়ে পথটা বন্ধ করে দেব। আর তোমার বন্ধু সাব্বির? তার পরিবারকে সঙ্গে নিয়ে কাউন্সেলিংয়ের মাধ্যমে তাকে নতুন জীবন ফিরিয়ে দেব।',
+    speaker: 'শফিকুল স্যার',
+    role: 'প্রধান শিক্ষক',
+    character: 'headmaster',
+    text: 'আজ রাতেই ঘাটের পথটা বন্ধ করে দেওয়া হবে। আর সাব্বিরকে পরিবার ও কাউন্সেলিংয়ের মাধ্যমে আমরা নতুন জীবন ফিরিয়ে দেব।',
   },
   {
     speaker: 'রাফি',
     role: 'নীরব প্রহরী',
+    character: 'rafi',
     text: 'সাব্বিরের পাশে থাকতে পারাটাই আমার সবচেয়ে বড় জয়। নীরব থেকেও যে সত্যের পক্ষে লড়া যায়, আজ সেটা বুঝতে পারলাম।',
   },
 ];
 
 export const CAUGHT_HINTS = {
   visionCone: 'সন্দেহভাজনের লালচে-হলুদ দৃষ্টিসীমা এড়িয়ে চলুন। বাঁশঝাড়, খড়ের গাদা বা ঘাটের নৌকার আড়ালে দাঁড়ালে তারা আপনাকে দূর থেকে দেখতে পাবে না।',
-  closeNoise: 'তাদের খুব কাছ দিয়ে দ্রুত হাঁটলে পায়ের শব্দে তারা পেছনে তাকাতে পারে। Shift চেপে (বা "লুকিয়ে চলুন" বাটনে ট্যাপ করে) নিঃশব্দে হাঁটুন।',
+  closeNoise: 'তাদের খুব কাছ দিয়ে দ্রুত হাঁটলে পায়ের শব্দে তারা পেছনে তাকাতে পারে। Shift চেপে (বা "চুপিচুপি" বাটনে ক্লিক করে) নিঃশব্দে হাঁটুন।',
   general: 'ধৈর্য ধরে সন্দেহভাজন লোকটির যাওয়ার পথ পর্যবেক্ষণ করুন। মিনিম্যাপের হলুদ বিন্দু ও রাফির পাশের তীরচিহ্ন আপনাকে নিরাপদ পথ দেখাবে।',
 };
 
