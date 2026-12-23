@@ -1,0 +1,6 @@
+{
+  "name": "নীরব প্রহরী (Silent Guardian)",
+  "description": "বাংলাদেশের কিশোর-তরুণদের জন্য একটি ২ডি স্টিলথ ও সামাজিক সচেতনতামূলক গোয়েন্দা গেম — অধ্যায় ১: মেঘনা পাড়ের খেয়াঘাট।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
