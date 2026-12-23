@@ -22,36 +22,6 @@ const ai = new GoogleGenAI({
   },
 });
 
-// Dedicated v1beta client for Gemini 3.8 TTS models
-const audioAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  apiVersion: 'v1beta',
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
-});
-
-const VOICE_PROFILES: Record<string, { voice: string; style: string }> = {
-  rafi: {
-    voice: 'Puck',
-    style: 'Warm, determined 17-year-old Bangladeshi teenage boy speaking natural Bengali',
-  },
-  headmaster: {
-    voice: 'Charon',
-    style: 'Kind, wise, gentle elder Bangladeshi school headmaster speaking calm Bengali',
-  },
-  police: {
-    voice: 'Fenrir',
-    style: 'Calm, reassuring, trustworthy Bangladeshi police officer speaking clear Bengali',
-  },
-  narrator: {
-    voice: 'Kore',
-    style: 'Warm dusk storyteller narrating natural Bengali calmly',
-  },
-};
-
 const SCENE_PROMPTS: Record<string, string> = {
   meghna_ghat:
     'Atmospheric Bengali watercolor and gouache storybook illustration of a misty Meghna river ferry ghat (খেয়াঘাট) in rural Bangladesh at warm dusk. Wooden pier stretching into calm indigo river water with golden ripples, a traditional wooden country boat (নৌকা) with woven bamboo hood moored beside the pier, glowing brass hurricane lantern casting warm amber light on the misty shore, swaying bamboo silhouettes and tiny fireflies. No text, no watermarks, no violence.',
@@ -152,95 +122,6 @@ const CHAPTER_INVESTIGATOR_OVERRIDES: Record<
 
 const app = express();
 app.use(express.json({ limit: '250kb' }));
-
-app.get('/api/tts/status', (_req, res) => {
-  res.json({
-    available: Boolean(process.env.GEMINI_API_KEY),
-    model: 'gemini-3.8-flash-lite-tts',
-  });
-});
-
-app.post('/api/tts', async (req, res) => {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    res.status(503).json({
-      error: 'TTS_UNAVAILABLE',
-      message: 'Server TTS key is not configured.',
-    });
-    return;
-  }
-
-  const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-  const character =
-    typeof req.body?.character === 'string' ? req.body.character : 'narrator';
-
-  if (!rawText || rawText.length > 500) {
-    res.status(400).json({
-      error: 'INVALID_TEXT',
-      message: 'Dialogue text must be between 1 and 500 characters.',
-    });
-    return;
-  }
-
-  const profile = VOICE_PROFILES[character] ?? VOICE_PROFILES.narrator;
-
-  try {
-    const interaction = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [
-        {
-          type: 'text',
-          text: rawText,
-          annotations: [
-            {
-              type: 'speech_metadata',
-              style: profile.style,
-            },
-          ],
-        },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: 'bn-BD',
-            voice: profile.voice,
-          },
-        ],
-      },
-      store: false,
-    });
-
-    const audio = interaction.output_audio;
-    if (!audio?.data) {
-      res.status(502).json({
-        error: 'EMPTY_AUDIO',
-        message: 'No audio data returned by TTS model.',
-      });
-      return;
-    }
-
-    res.json({
-      audioBase64: audio.data,
-      mimeType: audio.mime_type || 'audio/wav',
-      voice: profile.voice,
-    });
-  } catch (err: unknown) {
-    const status =
-      typeof (err as { status?: unknown })?.status === 'number'
-        ? (err as { status: number }).status
-        : 500;
-    const message = err instanceof Error ? err.message : 'TTS request failed';
-    if (status === 429 || message.includes('429') || message.includes('RESOURCE_EXHAUSTED')) {
-      res.status(429).json({ error: 'RATE_LIMITED', message });
-      return;
-    }
-    res.status(status >= 400 && status < 600 ? status : 500).json({
-      error: 'TTS_FAILED',
-      message,
-    });
-  }
-});
 
 app.get('/api/ai/status', (_req, res) => {
   res.json({

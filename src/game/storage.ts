@@ -32,8 +32,6 @@ const DEFAULT_PROGRESS: SavedProgress = {
   lastChapterId: 1,
   muted: false,
   masterVolume: 0.78,
-  voiceEnabled: true,
-  enhancedTtsEnabled: false,
   showTouchControls: false,
   timesPlayed: 0,
 };
@@ -80,7 +78,6 @@ export function loadProgress(): SavedProgress {
       chapters[2] = sanitizeChapterProgress(parsed.chapters[2]);
       chapters[3] = sanitizeChapterProgress(parsed.chapters[3]);
     } else if (parsed.chapterCompleted) {
-      // Seamless migration from v1/v2 Chapter 1 save
       chapters[1] = {
         completed: true,
         bestStealthScore: typeof parsed.bestStealthScore === 'number' ? parsed.bestStealthScore : 0,
@@ -117,8 +114,6 @@ export function loadProgress(): SavedProgress {
         typeof parsed.masterVolume === 'number'
           ? Math.max(0, Math.min(1, parsed.masterVolume))
           : 0.78,
-      voiceEnabled: parsed.voiceEnabled !== undefined ? Boolean(parsed.voiceEnabled) : true,
-      enhancedTtsEnabled: Boolean(parsed.enhancedTtsEnabled),
       showTouchControls: Boolean(parsed.showTouchControls),
       timesPlayed: typeof parsed.timesPlayed === 'number' ? parsed.timesPlayed : 0,
     };

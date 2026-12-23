@@ -1,5 +1,13 @@
 import { SoundEngine, SurfaceKind } from './audio';
-import { CHAPTER_CONFIGS, ChapterConfig } from './chapters';
+import {
+  CH2_CREEK_HALF_WIDTH,
+  CHAPTER_CONFIGS,
+  ChapterConfig,
+  getCh2CreekCenterY,
+  getCh2EastShoreX,
+  getCh2SouthShoreY,
+  getCh3HaorShoreY,
+} from './chapters';
 import {
   ActiveDialogue,
   CAUGHT_HINTS,
@@ -290,27 +298,47 @@ export class GameEngine {
     }
 
     this.hyacinths = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 12; i++) {
+      let hx = 1400;
+      let hy = 400;
+      if (ch.waterMode === 'sylhet_haor') {
+        hx = 80 + Math.random() * (WORLD_WIDTH - 160);
+        const shoreY = getCh3HaorShoreY(hx);
+        hy = Math.max(24, shoreY - 26 - Math.random() * Math.max(40, shoreY - 56));
+      } else if (ch.waterMode === 'sundarban_creek') {
+        if (i < 8) {
+          hy = 60 + Math.random() * (WORLD_HEIGHT - 160);
+          hx = getCh2EastShoreX(hy) + 55 + Math.random() * 240;
+        } else {
+          hx = 120 + Math.random() * 1150;
+          hy = getCh2SouthShoreY(hx) + 28 + Math.random() * 75;
+        }
+      } else {
+        hx = ch.getShoreX(0) + 95 + Math.random() * 300;
+        hy = Math.random() * WORLD_HEIGHT;
+      }
       this.hyacinths.push({
-        x: ch.getShoreX(0) + 95 + Math.random() * 300,
-        y: Math.random() * WORLD_HEIGHT,
-        r: 9 + Math.random() * 10,
-        speed: 14 + Math.random() * 10,
+        x: hx,
+        y: hy,
+        r: 8 + Math.random() * 10,
+        speed: 12 + Math.random() * 10,
         phase: Math.random() * Math.PI * 2,
       });
     }
 
     this.grassTufts = [];
     const tones = ch.palette.grassTones;
-    for (let i = 0; i < 190; i++) {
-      const gx = 40 + Math.random() * 1310;
-      const gy = 40 + Math.random() * (WORLD_HEIGHT - 80);
-      if (gx < ch.getShoreX(gy) - 24) {
+    let attempts = 0;
+    while (this.grassTufts.length < 210 && attempts < 900) {
+      attempts++;
+      const gx = 36 + Math.random() * (WORLD_WIDTH - 72);
+      const gy = 36 + Math.random() * (WORLD_HEIGHT - 72);
+      if (!ch.isWaterPoint(gx, gy) && !ch.isWaterPoint(gx + 14, gy) && !ch.isWaterPoint(gx, gy + 14)) {
         this.grassTufts.push({
           x: gx,
           y: gy,
           size: 4 + Math.random() * 6,
-          tone: tones[i % tones.length],
+          tone: tones[this.grassTufts.length % tones.length],
         });
       }
     }
@@ -318,7 +346,7 @@ export class GameEngine {
     this.rainDrops = [];
     this.rainRipples = [];
     if (ch.weather === 'rainy_haor') {
-      for (let i = 0; i < 110; i++) {
+      for (let i = 0; i < 120; i++) {
         this.rainDrops.push({
           x: Math.random() * 1600,
           y: Math.random() * 980,
@@ -327,14 +355,19 @@ export class GameEngine {
           alpha: 0.16 + Math.random() * 0.18,
         });
       }
-      for (let i = 0; i < 14; i++) {
-        const ry = 80 + Math.random() * (WORLD_HEIGHT - 160);
+      for (let i = 0; i < 22; i++) {
+        const rx = 50 + Math.random() * (WORLD_WIDTH - 100);
+        const shoreY = ch.waterMode === 'sylhet_haor' ? getCh3HaorShoreY(rx) : WORLD_HEIGHT;
+        const ry =
+          ch.waterMode === 'sylhet_haor'
+            ? 24 + Math.random() * Math.max(40, shoreY - 38)
+            : 80 + Math.random() * (WORLD_HEIGHT - 160);
         this.rainRipples.push({
-          x: ch.getShoreX(ry) + 35 + Math.random() * 360,
+          x: ch.waterMode === 'sylhet_haor' ? rx : ch.getShoreX(ry) + 35 + Math.random() * 360,
           y: ry,
           r: Math.random() * 18,
-          maxR: 16 + Math.random() * 14,
-          alpha: 0.4,
+          maxR: 16 + Math.random() * 15,
+          alpha: 0.44,
         });
       }
     }
@@ -849,9 +882,10 @@ export class GameEngine {
     const octx = off.getContext('2d');
     if (octx) {
       octx.save();
+      const isNorthHaor = this.chapter.waterMode === 'sylhet_haor';
       octx.translate(
-        snapW / 2 - (this.chapter.meetingPoint.x + 28),
-        snapH / 2 - this.chapter.meetingPoint.y
+        snapW / 2 - (isNorthHaor ? this.chapter.meetingPoint.x : this.chapter.meetingPoint.x + 28),
+        snapH / 2 - (isNorthHaor ? this.chapter.meetingPoint.y - 36 : this.chapter.meetingPoint.y)
       );
       this.renderWorld(octx, true);
       octx.restore();
@@ -1005,8 +1039,7 @@ export class GameEngine {
     this.updateSuspects(dt, true);
     this.updateDetection(dt);
 
-    const shoreX = this.chapter.getShoreX(this.rafi.y);
-    const proximity = 1 - clamp((shoreX - this.rafi.x) / 900, 0, 1);
+    const proximity = this.chapter.getWaterProximity(this.rafi.x, this.rafi.y);
     this.sound.setRiverProximity(proximity);
 
     const targetZoom = this.width < 680 ? 0.86 : 1.04;
@@ -1054,11 +1087,26 @@ export class GameEngine {
       if (m.y > WORLD_HEIGHT + 120) m.y = -120;
     }
     for (const h of this.hyacinths) {
-      h.y += h.speed * dt;
       h.phase += dt * 1.4;
-      if (h.y > WORLD_HEIGHT + 40) {
-        h.y = -40;
-        h.x = this.chapter.getShoreX(0) + 90 + Math.random() * 290;
+      if (this.chapter.waterMode === 'sylhet_haor') {
+        h.x += h.speed * 0.55 * dt;
+        if (h.x > WORLD_WIDTH + 40) {
+          h.x = -35;
+          const sy = getCh3HaorShoreY(0);
+          h.y = Math.max(30, sy - 24 - Math.random() * Math.max(40, sy - 60));
+        }
+      } else if (this.chapter.waterMode === 'sundarban_creek') {
+        h.y += h.speed * 0.7 * dt;
+        if (h.y > WORLD_HEIGHT + 40) {
+          h.y = -35;
+          h.x = getCh2EastShoreX(0) + 55 + Math.random() * 240;
+        }
+      } else {
+        h.y += h.speed * dt;
+        if (h.y > WORLD_HEIGHT + 40) {
+          h.y = -40;
+          h.x = this.chapter.getShoreX(0) + 90 + Math.random() * 290;
+        }
       }
     }
     if (this.chapter.weather === 'rainy_haor') {
@@ -1075,14 +1123,21 @@ export class GameEngine {
       }
       for (const rp of this.rainRipples) {
         rp.r += dt * 18;
-        rp.alpha = Math.max(0, 1 - rp.r / rp.maxR) * 0.42;
+        rp.alpha = Math.max(0, 1 - rp.r / rp.maxR) * 0.44;
         if (rp.r >= rp.maxR) {
-          const ry = 80 + Math.random() * (WORLD_HEIGHT - 160);
-          rp.x = this.chapter.getShoreX(ry) + 32 + Math.random() * 360;
-          rp.y = ry;
+          if (this.chapter.waterMode === 'sylhet_haor') {
+            const rx = 50 + Math.random() * (WORLD_WIDTH - 100);
+            const shoreY = getCh3HaorShoreY(rx);
+            rp.x = rx;
+            rp.y = 24 + Math.random() * Math.max(40, shoreY - 38);
+          } else {
+            const ry = 80 + Math.random() * (WORLD_HEIGHT - 160);
+            rp.x = this.chapter.getShoreX(ry) + 32 + Math.random() * 360;
+            rp.y = ry;
+          }
           rp.r = 1;
           rp.maxR = 14 + Math.random() * 14;
-          rp.alpha = 0.42;
+          rp.alpha = 0.44;
         }
       }
     }
@@ -1136,11 +1191,32 @@ export class GameEngine {
     this.rafi.coverLabel = cover?.label ?? '';
   }
 
+  private isOnWalkableDeck(x: number, y: number): boolean {
+    const pier = this.chapter.pierRect;
+    const isVerticalPier = this.chapter.waterMode === 'sylhet_haor';
+    const onPier = isVerticalPier
+      ? x >= pier.x + 6 && x <= pier.x + pier.w - 6 && y >= pier.y + 18 && y <= pier.y + pier.h + 12
+      : x >= pier.x - 10 && x <= pier.x + pier.w - 24 && y >= pier.y + 6 && y <= pier.y + pier.h - 6;
+    if (onPier) return true;
+
+    for (const b of this.chapter.bridges) {
+      if (x >= b.x + 4 && x <= b.x + b.w - 4 && y >= b.y - 8 && y <= b.y + b.h + 8) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private getSurfaceUnder(x: number, y: number): SurfaceKind {
     if (this.rafi.inCover) return 'cover';
     const pier = this.chapter.pierRect;
     if (x >= pier.x && x <= pier.x + pier.w && y >= pier.y && y <= pier.y + pier.h) {
-      return 'wood';
+      return this.chapter.waterMode === 'sylhet_haor' ? 'dirt' : 'wood';
+    }
+    for (const b of this.chapter.bridges) {
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+        return b.material === 'stone' ? 'dirt' : 'wood';
+      }
     }
     for (const p of this.chapter.dirtPaths) {
       for (let i = 0; i < p.points.length - 1; i++) {
@@ -1159,21 +1235,39 @@ export class GameEngine {
     return 'grass';
   }
 
+  private isWaterBlocked(x: number, y: number, r: number): boolean {
+    if (this.isOnWalkableDeck(x, y)) return false;
+    const pad = Math.min(8, r * 0.55);
+    return (
+      this.chapter.isWaterPoint(x, y) ||
+      this.chapter.isWaterPoint(x + pad, y) ||
+      this.chapter.isWaterPoint(x - pad, y) ||
+      this.chapter.isWaterPoint(x, y + pad) ||
+      this.chapter.isWaterPoint(x, y - pad)
+    );
+  }
+
   private resolveCollisions(x: number, y: number, r: number): Vec2 {
     let rx = clamp(x, r + 24, WORLD_WIDTH - r - 24);
     let ry = clamp(y, r + 24, WORLD_HEIGHT - r - 24);
 
-    const pier = this.chapter.pierRect;
-    const onPier =
-      rx >= pier.x - 10 &&
-      rx <= pier.x + pier.w - 30 &&
-      ry >= pier.y + 8 &&
-      ry <= pier.y + pier.h - 8;
-
-    if (!onPier) {
-      const shoreLimit = this.chapter.getShoreX(ry) - r - 6;
-      if (rx > shoreLimit) {
-        rx = shoreLimit;
+    if (this.chapter.waterMode === 'east_river') {
+      if (!this.isOnWalkableDeck(rx, ry)) {
+        const shoreLimit = this.chapter.getShoreX(ry) - r - 6;
+        if (rx > shoreLimit) {
+          rx = shoreLimit;
+        }
+      }
+    } else if (this.isWaterBlocked(rx, ry, r)) {
+      const prevX = this.rafi.x;
+      const prevY = this.rafi.y;
+      if (!this.isWaterBlocked(rx, prevY, r)) {
+        ry = prevY;
+      } else if (!this.isWaterBlocked(prevX, ry, r)) {
+        rx = prevX;
+      } else {
+        rx = prevX;
+        ry = prevY;
       }
     }
 
@@ -1245,7 +1339,7 @@ export class GameEngine {
         this.missionStep === MissionStep.TAIL_AND_PHOTO &&
         !this.evidencePhoto &&
         this.isInCameraRange() &&
-        npc.waypointIndex !== 3
+        !wp.isMeeting
       ) {
         speedMult = 1.65;
       }
@@ -1474,6 +1568,10 @@ export class GameEngine {
       ctx.fill();
     }
 
+    if (this.chapter.waterMode === 'sylhet_haor') {
+      this.renderSylhetTeaTerraces(ctx);
+    }
+
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const p of this.chapter.dirtPaths) {
@@ -1500,6 +1598,7 @@ export class GameEngine {
     }
 
     this.renderWater(ctx);
+    this.renderBridges(ctx);
     this.renderPierAndBoat(ctx);
 
     if (!snapshotMode) {
@@ -1548,10 +1647,56 @@ export class GameEngine {
     }
   }
 
+  private renderSylhetTeaTerraces(ctx: CanvasRenderingContext2D): void {
+    // Layered curved green tea-hill contour terraces across South & West slopes
+    const terraces = [
+      { cx: 340, cy: 960, rx: 560, ry: 310, rot: -0.18, fill: '#1b3d2f', rim: 'rgba(92, 168, 118, 0.22)' },
+      { cx: 280, cy: 980, rx: 410, ry: 225, rot: -0.2, fill: '#224c38', rim: 'rgba(116, 198, 138, 0.25)' },
+      { cx: 210, cy: 1020, rx: 270, ry: 145, rot: -0.22, fill: '#295b42', rim: 'rgba(140, 214, 158, 0.26)' },
+      { cx: 980, cy: 760, rx: 480, ry: 230, rot: -0.12, fill: '#1a3a2d', rim: 'rgba(84, 156, 112, 0.18)' },
+      { cx: 990, cy: 730, rx: 340, ry: 160, rot: -0.14, fill: '#204736', rim: 'rgba(104, 184, 128, 0.22)' },
+      { cx: 1520, cy: 840, rx: 420, ry: 240, rot: 0.16, fill: '#1c3e2f', rim: 'rgba(92, 168, 118, 0.20)' },
+      { cx: 1560, cy: 880, rx: 280, ry: 155, rot: 0.18, fill: '#234c3a', rim: 'rgba(116, 198, 138, 0.24)' },
+    ];
+
+    ctx.save();
+    for (const t of terraces) {
+      ctx.save();
+      ctx.translate(t.cx, t.cy);
+      ctx.rotate(t.rot);
+      ctx.fillStyle = t.fill;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, t.rx, t.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = t.rim;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Subtle terraced tea-row contour lines
+      ctx.strokeStyle = 'rgba(72, 152, 102, 0.14)';
+      ctx.lineWidth = 4;
+      for (let k = 0.52; k <= 0.86; k += 0.17) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, t.rx * k, t.ry * k, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   private renderWater(ctx: CanvasRenderingContext2D): void {
     const ch = this.chapter;
-    const pal = ch.palette;
+    if (ch.waterMode === 'sundarban_creek') {
+      this.renderSundarbanWater(ctx);
+      return;
+    }
+    if (ch.waterMode === 'sylhet_haor') {
+      this.renderSylhetHaorWater(ctx);
+      return;
+    }
 
+    const pal = ch.palette;
     ctx.beginPath();
     ctx.moveTo(WORLD_WIDTH, 0);
     for (let y = 0; y <= WORLD_HEIGHT; y += 28) {
@@ -1604,17 +1749,6 @@ export class GameEngine {
       ctx.stroke();
     }
 
-    // Raindrop ripples on haor water in Chapter 3
-    if (ch.weather === 'rainy_haor') {
-      ctx.lineWidth = 1.4;
-      for (const rp of this.rainRipples) {
-        ctx.strokeStyle = `rgba(210, 232, 248, ${rp.alpha.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.ellipse(rp.x, rp.y, rp.r * 1.25, rp.r * 0.72, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-
     ctx.strokeStyle = 'rgba(220, 232, 230, 0.28)';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -1625,44 +1759,427 @@ export class GameEngine {
     }
     ctx.stroke();
 
+    this.renderHyacinths(ctx);
+  }
+
+  private renderSundarbanWater(ctx: CanvasRenderingContext2D): void {
+    const pal = this.chapter.palette;
+
+    // 1. East tidal canal muddy banks & water
+    ctx.beginPath();
+    ctx.moveTo(WORLD_WIDTH, 0);
+    for (let y = 0; y <= WORLD_HEIGHT; y += 28) ctx.lineTo(getCh2EastShoreX(y) - 34, y);
+    ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.closePath();
+    ctx.fillStyle = pal.shoreSand;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(WORLD_WIDTH, 0);
+    for (let y = 0; y <= WORLD_HEIGHT; y += 28) ctx.lineTo(getCh2EastShoreX(y) - 10, y);
+    ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.closePath();
+    ctx.fillStyle = pal.shoreWet;
+    ctx.fill();
+
+    // 2. South tidal canal muddy banks
+    ctx.beginPath();
+    ctx.moveTo(0, WORLD_HEIGHT);
+    for (let x = 0; x <= WORLD_WIDTH; x += 28) ctx.lineTo(x, getCh2SouthShoreY(x) - 34);
+    ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.closePath();
+    ctx.fillStyle = pal.shoreSand;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(0, WORLD_HEIGHT);
+    for (let x = 0; x <= WORLD_WIDTH; x += 28) ctx.lineTo(x, getCh2SouthShoreY(x) - 10);
+    ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.closePath();
+    ctx.fillStyle = pal.shoreWet;
+    ctx.fill();
+
+    // 3. Diagonal inland mangrove branch creek banks
+    const creekPath = () => {
+      ctx.beginPath();
+      for (let x = -20; x <= WORLD_WIDTH + 20; x += 24) {
+        const cy = getCh2CreekCenterY(x);
+        if (x === -20) ctx.moveTo(x, cy);
+        else ctx.lineTo(x, cy);
+      }
+    };
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    creekPath();
+    ctx.strokeStyle = pal.shoreSand;
+    ctx.lineWidth = CH2_CREEK_HALF_WIDTH * 2 + 52;
+    ctx.stroke();
+
+    creekPath();
+    ctx.strokeStyle = pal.shoreWet;
+    ctx.lineWidth = CH2_CREEK_HALF_WIDTH * 2 + 18;
+    ctx.stroke();
+
+    // 4. Water fills (East canal + South canal + Diagonal creek)
+    const eastGrad = ctx.createLinearGradient(1260, 0, WORLD_WIDTH, 0);
+    eastGrad.addColorStop(0, pal.waterNear);
+    eastGrad.addColorStop(0.45, pal.waterMid);
+    eastGrad.addColorStop(1, pal.waterDeep);
+
+    ctx.beginPath();
+    ctx.moveTo(WORLD_WIDTH, 0);
+    for (let y = 0; y <= WORLD_HEIGHT; y += 28) ctx.lineTo(getCh2EastShoreX(y), y);
+    ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.closePath();
+    ctx.fillStyle = eastGrad;
+    ctx.fill();
+
+    const southGrad = ctx.createLinearGradient(0, 860, 0, WORLD_HEIGHT);
+    southGrad.addColorStop(0, pal.waterNear);
+    southGrad.addColorStop(0.55, pal.waterMid);
+    southGrad.addColorStop(1, pal.waterDeep);
+
+    ctx.beginPath();
+    ctx.moveTo(0, WORLD_HEIGHT);
+    for (let x = 0; x <= WORLD_WIDTH; x += 28) ctx.lineTo(x, getCh2SouthShoreY(x));
+    ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.closePath();
+    ctx.fillStyle = southGrad;
+    ctx.fill();
+
+    creekPath();
+    ctx.strokeStyle = pal.waterNear;
+    ctx.lineWidth = CH2_CREEK_HALF_WIDTH * 2;
+    ctx.stroke();
+
+    creekPath();
+    ctx.strokeStyle = pal.waterMid;
+    ctx.lineWidth = CH2_CREEK_HALF_WIDTH * 1.15;
+    ctx.stroke();
+
+    // Morning golden shimmer reflection
+    const refl = ctx.createLinearGradient(1320, 0, 1780, WORLD_HEIGHT);
+    refl.addColorStop(0, pal.waterReflectTop);
+    refl.addColorStop(0.55, pal.waterReflectMid);
+    refl.addColorStop(1, 'rgba(18, 44, 49, 0)');
+    ctx.fillStyle = refl;
+    ctx.fillRect(1260, 0, WORLD_WIDTH - 1260, WORLD_HEIGHT);
+
+    // Animated ripples in East canal & South canal
+    ctx.strokeStyle = pal.rippleColor;
+    ctx.lineWidth = 1.8;
+    for (let row = 0; row < 24; row++) {
+      const y = ((row * 48 + this.elapsedClock * 15) % (WORLD_HEIGHT + 50)) - 25;
+      const sx = getCh2EastShoreX(y) + 26 + (row % 4) * 76 + Math.sin(this.elapsedClock * 1.5 + row) * 12;
+      ctx.beginPath();
+      ctx.moveTo(sx, y);
+      ctx.quadraticCurveTo(sx + 18, y + 5, sx + 40, y);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 14; i++) {
+      const rx = ((i * 115 + this.elapsedClock * 20) % 1480) + 20;
+      const ry = getCh2CreekCenterY(rx) + Math.sin(this.elapsedClock * 1.8 + i) * 12;
+      if (rx < getCh2EastShoreX(ry) - 18) {
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx + 28, ry - 4);
+        ctx.stroke();
+      }
+    }
+
+    // Mangrove breathing roots (শ্বাসমূল) along wet muddy banks
+    ctx.strokeStyle = '#3b4a33';
+    ctx.lineWidth = 2;
+    for (let x = 70; x < 1380; x += 62) {
+      if (x > 670 && x < 815) continue; // Keep bridge landing clear
+      const cy = getCh2CreekCenterY(x);
+      for (const side of [-1, 1]) {
+        const baseY = cy + side * (CH2_CREEK_HALF_WIDTH + 10);
+        for (let k = -1; k <= 1; k++) {
+          ctx.beginPath();
+          ctx.moveTo(x + k * 7, baseY + side * 4);
+          ctx.lineTo(x + k * 7, baseY - side * 5);
+          ctx.stroke();
+        }
+      }
+    }
+    for (let y = 70; y < 860; y += 78) {
+      if (y > 710 && y < 840) continue; // Keep trawler jetty clear
+      const ex = getCh2EastShoreX(y) - 12;
+      for (let k = -1; k <= 1; k++) {
+        ctx.beginPath();
+        ctx.moveTo(ex - 4, y + k * 8);
+        ctx.lineTo(ex + 3, y + k * 8 - 7);
+        ctx.stroke();
+      }
+    }
+
+    // Lush floating Golpata islands in the wide eastern canal
+    const islands = [
+      { x: 1625, y: 185, r: 46 },
+      { x: 1695, y: 365, r: 38 },
+      { x: 1645, y: 965, r: 52 },
+      { x: 295, y: 1098, r: 42 },
+    ];
+    for (const isl of islands) {
+      ctx.fillStyle = pal.shoreWet;
+      ctx.beginPath();
+      ctx.ellipse(isl.x, isl.y, isl.r * 1.15, isl.r * 0.85, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.sin(this.elapsedClock + isl.x) * 0.04;
+        ctx.save();
+        ctx.translate(isl.x, isl.y);
+        ctx.rotate(a);
+        ctx.fillStyle = i % 2 === 0 ? '#1c513e' : '#2a6f56';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(isl.r * 0.45, -10, isl.r * 0.88, 0);
+        ctx.quadraticCurveTo(isl.r * 0.45, 10, 0, 0);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    this.renderHyacinths(ctx);
+  }
+
+  private renderSylhetHaorWater(ctx: CanvasRenderingContext2D): void {
+    const pal = this.chapter.palette;
+
+    // Wet muddy pebble bank along the sprawling Northern Haor shoreline
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(WORLD_WIDTH, 0);
+    for (let x = WORLD_WIDTH; x >= 0; x -= 28) ctx.lineTo(x, getCh3HaorShoreY(x) + 36);
+    ctx.closePath();
+    ctx.fillStyle = pal.shoreSand;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(WORLD_WIDTH, 0);
+    for (let x = WORLD_WIDTH; x >= 0; x -= 28) ctx.lineTo(x, getCh3HaorShoreY(x) + 12);
+    ctx.closePath();
+    ctx.fillStyle = pal.shoreWet;
+    ctx.fill();
+
+    // Haor deep slate-blue water
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(WORLD_WIDTH, 0);
+    for (let x = WORLD_WIDTH; x >= 0; x -= 28) ctx.lineTo(x, getCh3HaorShoreY(x));
+    ctx.closePath();
+    const haorGrad = ctx.createLinearGradient(0, 0, 0, 440);
+    haorGrad.addColorStop(0, pal.waterDeep);
+    haorGrad.addColorStop(0.52, pal.waterMid);
+    haorGrad.addColorStop(1, pal.waterNear);
+    ctx.fillStyle = haorGrad;
+    ctx.fill();
+
+    // Distant misty blue-green northern Meghalaya/Sylhet horizon hills
+    ctx.save();
+    ctx.fillStyle = 'rgba(28, 56, 70, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let x = 0; x <= WORLD_WIDTH; x += 60) {
+      const h = 42 + Math.sin(x * 0.0045) * 18 + Math.cos(x * 0.009) * 10;
+      ctx.lineTo(x, h);
+    }
+    ctx.lineTo(WORLD_WIDTH, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(42, 76, 88, 0.48)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let x = 0; x <= WORLD_WIDTH; x += 60) {
+      const h = 24 + Math.cos(x * 0.0052 + 1.1) * 14;
+      ctx.lineTo(x, h);
+    }
+    ctx.lineTo(WORLD_WIDTH, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Subtle rain reflection sheen across Haor
+    const refl = ctx.createLinearGradient(0, 20, WORLD_WIDTH, 390);
+    refl.addColorStop(0, pal.waterReflectTop);
+    refl.addColorStop(0.65, pal.waterReflectMid);
+    refl.addColorStop(1, 'rgba(16, 33, 51, 0)');
+    ctx.fillStyle = refl;
+    ctx.fillRect(0, 0, WORLD_WIDTH, 460);
+
+    // Animated horizontal Haor ripples
+    ctx.strokeStyle = pal.rippleColor;
+    ctx.lineWidth = 1.8;
+    for (let i = 0; i < 32; i++) {
+      const rx = ((i * 78 + this.elapsedClock * 20) % (WORLD_WIDTH + 60)) - 30;
+      const shoreY = getCh3HaorShoreY(rx);
+      const ry = 28 + ((i * 37) % Math.max(40, Math.floor(shoreY - 46)));
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.quadraticCurveTo(rx + 22, ry + 4, rx + 46, ry);
+      ctx.stroke();
+    }
+
+    // Shoreline foam line
+    ctx.strokeStyle = 'rgba(205, 228, 240, 0.30)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let x = 0; x <= WORLD_WIDTH; x += 24) {
+      const y = getCh3HaorShoreY(x) - 2 + Math.sin(this.elapsedClock * 2.2 + x * 0.03) * 3;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Raindrop ripples
+    ctx.lineWidth = 1.4;
+    for (const rp of this.rainRipples) {
+      ctx.strokeStyle = `rgba(210, 232, 248, ${rp.alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(rp.x, rp.y, rp.r * 1.25, rp.r * 0.72, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Submerged Hizal / Koroch (হিজল-করচ) trees standing in the Haor water
+    const hizalTrees = [
+      { x: 185, y: 125, r: 30 },
+      { x: 430, y: 158, r: 34 },
+      { x: 645, y: 112, r: 28 },
+      { x: 895, y: 175, r: 36 },
+      { x: 1035, y: 132, r: 26 },
+      { x: 1515, y: 175, r: 34 },
+      { x: 1690, y: 245, r: 30 },
+    ];
+    for (const t of hizalTrees) {
+      const pulse = Math.sin(this.elapsedClock * 2.1 + t.x * 0.05) * 4;
+      ctx.strokeStyle = 'rgba(186, 222, 240, 0.25)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(t.x, t.y + 8, 18 + pulse, 10 + pulse * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#3b2e24';
+      ctx.fillRect(t.x - 4, t.y - 8, 8, 18);
+
+      const sway = Math.sin(this.elapsedClock * 1.1 + t.x * 0.02) * 3;
+      ctx.fillStyle = 'rgba(28, 66, 52, 0.88)';
+      ctx.beginPath();
+      ctx.arc(t.x + sway, t.y - 16, t.r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(44, 96, 70, 0.78)';
+      ctx.beginPath();
+      ctx.arc(t.x - 10 + sway, t.y - 10, t.r * 0.48, 0, Math.PI * 2);
+      ctx.arc(t.x + 12 + sway, t.y - 12, t.r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    this.renderHyacinths(ctx);
+  }
+
+  private renderHyacinths(ctx: CanvasRenderingContext2D): void {
     for (const h of this.hyacinths) {
       const hx = h.x + Math.sin(h.phase) * 5;
       ctx.fillStyle = 'rgba(42, 76, 48, 0.85)';
       ctx.beginPath();
       ctx.ellipse(hx, h.y, h.r * 1.25, h.r * 0.85, h.phase * 0.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(164, 134, 188, 0.65)';
+      ctx.fillStyle =
+        this.chapter.waterMode === 'sylhet_haor'
+          ? 'rgba(232, 198, 218, 0.65)'
+          : 'rgba(164, 134, 188, 0.65)';
       ctx.beginPath();
       ctx.arc(hx + 2, h.y - 2, 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
+  private renderBridges(ctx: CanvasRenderingContext2D): void {
+    for (const b of this.chapter.bridges) {
+      ctx.save();
+      // Drop shadow on creek water
+      ctx.fillStyle = 'rgba(6, 16, 18, 0.48)';
+      ctx.fillRect(b.x + 6, b.y + 8, b.w, b.h);
+
+      // Timber support pilings
+      ctx.fillStyle = '#332418';
+      for (let py = b.y + 22; py <= b.y + b.h - 20; py += 46) {
+        ctx.fillRect(b.x - 5, py - 5, 10, 10);
+        ctx.fillRect(b.x + b.w - 5, py - 5, 10, 10);
+      }
+
+      // Bridge deck
+      ctx.fillStyle = b.material === 'stone' ? '#62686c' : '#6c4d31';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+
+      // Individual planks across bridge
+      ctx.strokeStyle = b.material === 'stone' ? '#3d4146' : '#3a2717';
+      ctx.lineWidth = 2;
+      for (let py = b.y + 10; py < b.y + b.h; py += 12) {
+        ctx.beginPath();
+        ctx.moveTo(b.x, py);
+        ctx.lineTo(b.x + b.w, py);
+        ctx.stroke();
+      }
+
+      // Side bamboo/wood handrails
+      ctx.fillStyle = '#4a331f';
+      ctx.fillRect(b.x, b.y, 7, b.h);
+      ctx.fillRect(b.x + b.w - 7, b.y, 7, b.h);
+      ctx.fillStyle = '#8b6844';
+      ctx.fillRect(b.x + 1, b.y, 3, b.h);
+      ctx.fillRect(b.x + b.w - 4, b.y, 3, b.h);
+
+      ctx.restore();
+    }
+  }
+
   private renderPierAndBoat(ctx: CanvasRenderingContext2D): void {
     const pier = this.chapter.pierRect;
     const pal = this.chapter.palette;
+    const isVerticalPier = this.chapter.waterMode === 'sylhet_haor';
 
     ctx.fillStyle = 'rgba(8, 16, 20, 0.45)';
     ctx.fillRect(pier.x + 4, pier.y + 8, pier.w, pier.h);
 
     ctx.fillStyle = pal.pierBeam;
-    for (let x = pier.x + 12; x <= pier.x + pier.w - 10; x += 38) {
-      ctx.fillRect(x - 4, pier.y - 5, 8, pier.h + 10);
+    if (isVerticalPier) {
+      for (let y = pier.y + 12; y <= pier.y + pier.h - 10; y += 40) {
+        ctx.fillRect(pier.x - 5, y - 4, pier.w + 10, 8);
+      }
+    } else {
+      for (let x = pier.x + 12; x <= pier.x + pier.w - 10; x += 38) {
+        ctx.fillRect(x - 4, pier.y - 5, 8, pier.h + 10);
+      }
     }
 
     ctx.fillStyle = pal.pierWood;
     ctx.fillRect(pier.x, pier.y, pier.w, pier.h);
     ctx.strokeStyle = pal.pierPlankLine;
     ctx.lineWidth = 2;
-    for (let x = pier.x; x < pier.x + pier.w; x += 14) {
-      ctx.beginPath();
-      ctx.moveTo(x, pier.y);
-      ctx.lineTo(x, pier.y + pier.h);
-      ctx.stroke();
+    if (isVerticalPier) {
+      for (let y = pier.y; y < pier.y + pier.h; y += 22) {
+        ctx.beginPath();
+        ctx.moveTo(pier.x, y);
+        ctx.lineTo(pier.x + pier.w, y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = pal.pierBeam;
+      ctx.fillRect(pier.x, pier.y, 6, pier.h);
+      ctx.fillRect(pier.x + pier.w - 6, pier.y, 6, pier.h);
+    } else {
+      for (let x = pier.x; x < pier.x + pier.w; x += 14) {
+        ctx.beginPath();
+        ctx.moveTo(x, pier.y);
+        ctx.lineTo(x, pier.y + pier.h);
+        ctx.stroke();
+      }
+      ctx.fillStyle = pal.pierBeam;
+      ctx.fillRect(pier.x, pier.y, pier.w, 6);
+      ctx.fillRect(pier.x, pier.y + pier.h - 6, pier.w, 6);
     }
-    ctx.fillStyle = pal.pierBeam;
-    ctx.fillRect(pier.x, pier.y, pier.w, 6);
-    ctx.fillRect(pier.x, pier.y + pier.h - 6, pier.w, 6);
 
     const bobY = Math.sin(this.elapsedClock * 1.9) * 3.5;
     const bobAngle = Math.sin(this.elapsedClock * 1.2) * 0.035;
@@ -1672,13 +2189,18 @@ export class GameEngine {
     ctx.strokeStyle = '#9a8468';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(pier.x + pier.w - 6, pier.y + 12);
-    ctx.quadraticCurveTo(bx - 42, by - 36, bx - 44, by - 22);
+    if (isVerticalPier) {
+      ctx.moveTo(pier.x + pier.w / 2, pier.y + 8);
+      ctx.quadraticCurveTo(bx - 18, by + 34, bx - 16, by + 22);
+    } else {
+      ctx.moveTo(pier.x + pier.w - 6, pier.y + 12);
+      ctx.quadraticCurveTo(bx - 42, by - 36, bx - 44, by - 22);
+    }
     ctx.stroke();
 
     ctx.save();
     ctx.translate(bx, by);
-    ctx.rotate(bobAngle + 0.08);
+    ctx.rotate(bobAngle + this.chapter.boatAngle);
 
     ctx.fillStyle = 'rgba(7, 15, 22, 0.5)';
     ctx.beginPath();
@@ -2432,15 +2954,74 @@ export class GameEngine {
     ctx.fillStyle = ch.palette.minimapGround;
     ctx.fillRect(0, 0, mw, mh);
 
-    ctx.beginPath();
-    ctx.moveTo(mw, 0);
-    for (let y = 0; y <= WORLD_HEIGHT; y += 80) {
-      ctx.lineTo(ch.getShoreX(y) * sx, y * sy);
+    if (ch.waterMode === 'sundarban_creek') {
+      ctx.fillStyle = ch.palette.minimapWater;
+      ctx.beginPath();
+      ctx.moveTo(mw, 0);
+      for (let y = 0; y <= WORLD_HEIGHT; y += 60) ctx.lineTo(getCh2EastShoreX(y) * sx, y * sy);
+      ctx.lineTo(mw, mh);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, mh);
+      for (let x = 0; x <= WORLD_WIDTH; x += 60) ctx.lineTo(x * sx, getCh2SouthShoreY(x) * sy);
+      ctx.lineTo(mw, mh);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = ch.palette.minimapWater;
+      ctx.lineWidth = Math.max(4, CH2_CREEK_HALF_WIDTH * 2 * sy);
+      ctx.beginPath();
+      for (let x = 0; x <= WORLD_WIDTH; x += 40) {
+        const py = getCh2CreekCenterY(x) * sy;
+        if (x === 0) ctx.moveTo(x * sx, py);
+        else ctx.lineTo(x * sx, py);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = '#9a7048';
+      for (const b of ch.bridges) {
+        ctx.fillRect(b.x * sx, b.y * sy, Math.max(4, b.w * sx), Math.max(6, b.h * sy));
+      }
+    } else if (ch.waterMode === 'sylhet_haor') {
+      // Subtle curved green tea terraces on minimap
+      ctx.fillStyle = 'rgba(44, 118, 78, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(340 * sx, 940 * sy, 460 * sx, 240 * sy, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(1010 * sx, 740 * sy, 360 * sx, 165 * sy, -0.12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Northern Haor water
+      ctx.fillStyle = ch.palette.minimapWater;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(mw, 0);
+      for (let x = WORLD_WIDTH; x >= 0; x -= 60) ctx.lineTo(x * sx, getCh3HaorShoreY(x) * sy);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(mw, 0);
+      for (let y = 0; y <= WORLD_HEIGHT; y += 80) {
+        ctx.lineTo(ch.getShoreX(y) * sx, y * sy);
+      }
+      ctx.lineTo(mw, mh);
+      ctx.closePath();
+      ctx.fillStyle = ch.palette.minimapWater;
+      ctx.fill();
     }
-    ctx.lineTo(mw, mh);
-    ctx.closePath();
-    ctx.fillStyle = ch.palette.minimapWater;
-    ctx.fill();
+
+    // Pier/jetty marker on minimap
+    ctx.fillStyle = ch.waterMode === 'sylhet_haor' ? '#8c949c' : '#8d6844';
+    ctx.fillRect(
+      ch.pierRect.x * sx,
+      ch.pierRect.y * sy,
+      Math.max(4, ch.pierRect.w * sx),
+      Math.max(4, ch.pierRect.h * sy)
+    );
 
     ctx.strokeStyle = 'rgba(130, 102, 72, 0.7)';
     ctx.lineWidth = 3;

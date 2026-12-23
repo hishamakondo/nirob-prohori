@@ -2,6 +2,8 @@ export type ChapterId = 1 | 2 | 3;
 
 export type WeatherKind = 'dusk_fireflies' | 'dawn_mist' | 'rainy_haor';
 
+export type WaterMode = 'east_river' | 'sundarban_creek' | 'sylhet_haor';
+
 export enum GamePhase {
   TITLE = 'TITLE',
   MAP = 'MAP',
@@ -31,9 +33,32 @@ export const CHARACTER_PORTRAITS: Record<CharacterVoiceId, string> = {
   narrator: '/src/assets/images/portrait_narrator_1798026665355.jpg',
 };
 
+export function getCharacterTickPitch(character: CharacterVoiceId): number {
+  switch (character) {
+    case 'rafi':
+      return 1.12;
+    case 'headmaster':
+      return 0.86;
+    case 'police':
+      return 0.94;
+    default:
+      return 1.0;
+  }
+}
+
 export interface Vec2 {
   x: number;
   y: number;
+}
+
+export interface BridgeRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  orientation: 'horizontal' | 'vertical';
+  material?: 'wood' | 'stone';
+  label?: string;
 }
 
 export interface RectObstacle {
@@ -225,8 +250,6 @@ export interface SavedProgress {
   lastChapterId: ChapterId;
   muted: boolean;
   masterVolume: number;
-  voiceEnabled: boolean;
-  enhancedTtsEnabled: boolean;
   showTouchControls: boolean;
   timesPlayed: number;
 }

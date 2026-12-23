@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FileText,
   HelpCircle,
-  Mic,
-  MicOff,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -34,7 +32,6 @@ import {
   SavedProgress,
   toBengaliDigits,
 } from './game/types';
-import { BengaliVoiceManager } from './game/voice';
 
 const INITIAL_HUD: HudSnapshot = {
   phase: GamePhase.TITLE,
@@ -77,7 +74,6 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const minimapRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
-  const voiceRef = useRef<BengaliVoiceManager | null>(null);
 
   const [savedProgress, setSavedProgress] = useState<SavedProgress>(() => loadProgress());
   const [hud, setHud] = useState<HudSnapshot>(() => {
@@ -92,10 +88,6 @@ export default function App() {
   const [dialogue, setDialogue] = useState<ActiveDialogue | null>(null);
   const [shutterKey, setShutterKey] = useState(0);
   const [soundMenuOpen, setSoundMenuOpen] = useState(false);
-  const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
-  const [serverTtsAvailable, setServerTtsAvailable] = useState<boolean>(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [voiceSource, setVoiceSource] = useState<'tts' | 'browser' | 'none'>('none');
   const [pendingCompletion, setPendingCompletion] = useState<{
     chapterId: ChapterId;
     peakSuspicion: number;
@@ -183,16 +175,6 @@ export default function App() {
   );
 
   useEffect(() => {
-    const voice = new BengaliVoiceManager();
-    voiceRef.current = voice;
-    void voice.checkServerAvailability().then((ok) => setServerTtsAvailable(ok));
-    return () => {
-      voice.stop();
-      voiceRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const initial = loadProgress();
@@ -227,41 +209,6 @@ export default function App() {
     };
   }, [commitChapterCompletion]);
 
-  const speakActiveLine = useCallback(
-    (active: ActiveDialogue | null) => {
-      const voice = voiceRef.current;
-      if (!voice) return;
-      if (!active) {
-        voice.stop();
-        setIsSpeaking(false);
-        setVoiceSource('none');
-        return;
-      }
-      const line = active.lines[active.lineIndex];
-      if (!line) return;
-      void voice.speak(line.text, line.character, {
-        enabled: savedProgress.voiceEnabled && !hud.muted,
-        useEnhancedTts: savedProgress.enhancedTtsEnabled,
-        volume: hud.masterVolume,
-        onStateChange: (speaking, source) => {
-          setIsSpeaking(speaking);
-          setVoiceSource(source);
-        },
-      });
-    },
-    [savedProgress.voiceEnabled, savedProgress.enhancedTtsEnabled, hud.muted, hud.masterVolume]
-  );
-
-  useEffect(() => {
-    speakActiveLine(dialogue);
-  }, [dialogue?.id, dialogue?.lineIndex]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (!dialogue) {
-      voiceRef.current?.stop();
-    }
-  }, [dialogue]);
-
   useEffect(() => {
     if (engineRef.current) {
       engineRef.current.setMinimapCanvas(minimapRef.current);
@@ -270,7 +217,6 @@ export default function App() {
 
   const closeMenus = () => {
     setSoundMenuOpen(false);
-    setVoiceMenuOpen(false);
   };
 
   const handleStart = useCallback(() => {
@@ -289,14 +235,12 @@ export default function App() {
 
   const handleTitle = useCallback(() => {
     closeMenus();
-    voiceRef.current?.stop();
     setPendingCompletion(null);
     engineRef.current?.returnToTitle();
   }, []);
 
   const handleOpenMap = useCallback(() => {
     closeMenus();
-    voiceRef.current?.stop();
     engineRef.current?.openMap();
   }, []);
 
@@ -307,7 +251,6 @@ export default function App() {
   const handleSelectChapter = useCallback(
     (chapterId: ChapterId) => {
       closeMenus();
-      voiceRef.current?.stop();
       setVictoryStats(null);
       setPendingCompletion(null);
       persist((prev) => ({ ...prev, lastChapterId: chapterId }));
@@ -328,7 +271,6 @@ export default function App() {
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = engineRef.current?.toggleMute() ?? false;
-    if (nextMuted) voiceRef.current?.stop();
     persist((prev) => ({ ...prev, muted: nextMuted }));
   }, [persist]);
 
@@ -339,18 +281,6 @@ export default function App() {
     },
     [persist]
   );
-
-  const handleToggleVoice = useCallback(() => {
-    persist((prev) => {
-      const nextEnabled = !prev.voiceEnabled;
-      if (!nextEnabled) voiceRef.current?.stop();
-      return { ...prev, voiceEnabled: nextEnabled };
-    });
-  }, [persist]);
-
-  const handleToggleEnhancedTts = useCallback(() => {
-    persist((prev) => ({ ...prev, enhancedTtsEnabled: !prev.enhancedTtsEnabled }));
-  }, [persist]);
 
   const handleToggleTouchControls = useCallback(() => {
     persist((prev) => ({ ...prev, showTouchControls: !prev.showTouchControls }));
@@ -378,13 +308,14 @@ export default function App() {
     engineRef.current?.advanceDialogue();
   }, []);
 
-  const handleReplayVoice = useCallback(() => {
-    speakActiveLine(dialogue);
-  }, [speakActiveLine, dialogue]);
-
-  const handleTypewriterTick = useCallback((pitch: number) => {
-    engineRef.current?.sound.playTypewriterTick(pitch);
-  }, []);
+  const handleTypewriterTick = useCallback(
+    (pitch: number) => {
+      if (!hud.muted) {
+        engineRef.current?.sound.playTypewriterTick(pitch);
+      }
+    },
+    [hud.muted]
+  );
 
   const handleOpenEvidence = useCallback(() => {
     closeMenus();
@@ -497,10 +428,7 @@ export default function App() {
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => {
-                    setVoiceMenuOpen(false);
-                    setSoundMenuOpen((v) => !v);
-                  }}
+                  onClick={() => setSoundMenuOpen((v) => !v)}
                   aria-expanded={soundMenuOpen}
                   className={`flex h-11 items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border-2 px-3 text-xs font-bold shadow-lg backdrop-blur-md transition-all ${
                     hud.muted
@@ -547,67 +475,6 @@ export default function App() {
                     </div>
                     <p className="mt-2 text-[10px] leading-snug text-[#94a3b8]">
                       নদী ও খালের ঢেউ, পাখি, ঝিঁঝিঁপোকা, বাঁশির সুর ও পদক্ষেপের শব্দ।
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSoundMenuOpen(false);
-                    setVoiceMenuOpen((v) => !v);
-                  }}
-                  aria-expanded={voiceMenuOpen}
-                  className={`flex h-11 items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border-2 px-3 text-xs font-bold shadow-lg backdrop-blur-md transition-all ${
-                    savedProgress.voiceEnabled
-                      ? 'border-[#38bdf8]/60 bg-[#0a101c]/90 text-[#bae6fd] hover:border-[#38bdf8]'
-                      : 'border-[#f4efe6]/20 bg-[#0a101c]/90 text-[#94a3b8]'
-                  }`}
-                >
-                  {savedProgress.voiceEnabled ? (
-                    <Mic className="h-4 w-4 text-[#38bdf8]" />
-                  ) : (
-                    <MicOff className="h-4 w-4" />
-                  )}
-                  <span className="hidden lg:inline">ভয়েস</span>
-                </button>
-                {voiceMenuOpen && (
-                  <div className="absolute right-0 top-13 z-30 w-60 rounded-xl border-2 border-[#f4efe6]/22 bg-[#0a101c]/95 p-3.5 shadow-2xl backdrop-blur-md">
-                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#f4efe6]">
-                      <span>বাংলা সংলাপ কণ্ঠ</span>
-                      <button
-                        type="button"
-                        onClick={handleToggleVoice}
-                        className="rounded-md border border-[#38bdf8]/40 px-2 py-1 text-[11px] text-[#7dd3fc] hover:bg-[#38bdf8]/15"
-                      >
-                        {savedProgress.voiceEnabled ? 'চালু' : 'বন্ধ'}
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleToggleEnhancedTts}
-                      disabled={!serverTtsAvailable}
-                      className={`mt-3 flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
-                        !serverTtsAvailable
-                          ? 'cursor-not-allowed border-[#f4efe6]/10 bg-[#11192a] text-[#64748b]'
-                          : savedProgress.enhancedTtsEnabled
-                          ? 'border-[#fbbf24]/60 bg-[#fbbf24]/15 text-[#fde68a]'
-                          : 'border-[#f4efe6]/20 bg-[#11192a] text-[#cbd5e1] hover:border-[#fbbf24]/50'
-                      }`}
-                    >
-                      <span>উন্নত এআই কণ্ঠ (TTS)</span>
-                      <span>
-                        {!serverTtsAvailable
-                          ? 'অপ্রাপ্য'
-                          : savedProgress.enhancedTtsEnabled
-                          ? 'চালু'
-                          : 'বন্ধ'}
-                      </span>
-                    </button>
-                    <p className="mt-2 text-[10px] leading-snug text-[#94a3b8]">
-                      ডিফল্টভাবে ব্রাউজারের ফ্রি বাংলা কণ্ঠ (bn-BD / bn-IN) ব্যবহৃত হয়। উন্নত কণ্ঠ ব্যর্থ হলে স্বয়ংক্রিয়ভাবে ব্রাউজার কণ্ঠে ফিরে আসে।
                     </p>
                   </div>
                 )}
@@ -698,11 +565,7 @@ export default function App() {
       {hud.phase === GamePhase.DIALOGUE && dialogue && (
         <DialogueModal
           dialogue={dialogue}
-          voiceEnabled={savedProgress.voiceEnabled && !hud.muted}
-          isSpeaking={isSpeaking}
-          voiceSource={voiceSource}
           onTypewriterTick={handleTypewriterTick}
-          onReplayVoice={handleReplayVoice}
           onAdvance={handleAdvanceDialogue}
         />
       )}

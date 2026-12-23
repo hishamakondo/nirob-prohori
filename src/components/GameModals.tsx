@@ -11,7 +11,6 @@ import {
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
-  Volume2,
   X,
 } from 'lucide-react';
 import { CHAPTER_CONFIGS } from '../game/chapters';
@@ -22,11 +21,11 @@ import {
   CHARACTER_PORTRAITS,
   ClueNote,
   EvidencePhoto,
+  getCharacterTickPitch,
   RescueChoiceOption,
   SavedProgress,
   toBengaliDigits,
 } from '../game/types';
-import { getCharacterTickPitch } from '../game/voice';
 import { InvestigationBoardTab, SceneCardsTab } from './InvestigationBoard';
 
 function formatDuration(seconds: number): string {
@@ -104,7 +103,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#cbd5e1]/75">
         <span>কোনো সহিংসতা নেই</span>
         <span aria-hidden="true">·</span>
-        <span>সম্পূর্ণ বাংলা কণ্ঠ ও বাঁশির আবহ</span>
+        <span>বাংলাদেশি প্রকৃতি ও বাঁশির আবহ</span>
         <span aria-hidden="true">·</span>
         <span>১–৩ নম্বর অধ্যায় এখনই খেলতে পারেন</span>
       </div>
@@ -114,21 +113,13 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
 
 interface DialogueModalProps {
   dialogue: ActiveDialogue;
-  voiceEnabled: boolean;
-  isSpeaking: boolean;
-  voiceSource: 'tts' | 'browser' | 'none';
   onTypewriterTick: (pitch: number) => void;
-  onReplayVoice: () => void;
   onAdvance: () => void;
 }
 
 export const DialogueModal: React.FC<DialogueModalProps> = ({
   dialogue,
-  voiceEnabled,
-  isSpeaking,
-  voiceSource,
   onTypewriterTick,
-  onReplayVoice,
   onAdvance,
 }) => {
   const line = dialogue.lines[dialogue.lineIndex];
@@ -149,14 +140,14 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
           return prev;
         }
         const next = Math.min(total, prev + 2);
-        if (next % 4 === 0 && !isSpeaking) {
+        if (next % 4 === 0) {
           onTypewriterTick(pitch);
         }
         return next;
       });
     }, 26);
     return () => window.clearInterval(timer);
-  }, [dialogue.id, dialogue.lineIndex, line.text, line.character, onTypewriterTick, isSpeaking]);
+  }, [dialogue.id, dialogue.lineIndex, line.text, line.character, onTypewriterTick]);
 
   const fullShown = displayedLen >= line.text.length;
   const visibleText = line.text.slice(0, displayedLen);
@@ -198,26 +189,6 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
                 <span className="text-xs font-medium text-[#cbd5e1]">· {line.role}</span>
               </div>
               <div className="flex items-center gap-3">
-                {voiceEnabled && (
-                  <button
-                    type="button"
-                    onClick={onReplayVoice}
-                    className={`flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                      isSpeaking
-                        ? 'border-[#38bdf8] bg-[#38bdf8]/20 text-[#bae6fd]'
-                        : 'border-[#f4efe6]/20 bg-[#11192a] text-[#cbd5e1] hover:border-[#fbbf24]/60 hover:text-[#fbbf24]'
-                    }`}
-                  >
-                    <Volume2 className="h-3.5 w-3.5" />
-                    <span>
-                      {isSpeaking
-                        ? voiceSource === 'tts'
-                          ? 'উন্নত কণ্ঠ...'
-                          : 'শোনানো হচ্ছে...'
-                        : 'আবার শুনুন'}
-                    </span>
-                  </button>
-                )}
                 <span className="tabular-nums text-xs text-[#94a3b8]">
                   {toBengaliDigits(dialogue.lineIndex + 1)}/{toBengaliDigits(dialogue.lines.length)}
                 </span>
