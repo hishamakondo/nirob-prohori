@@ -1,10 +1,16 @@
+export type ChapterId = 1 | 2 | 3;
+
+export type WeatherKind = 'dusk_fireflies' | 'dawn_mist' | 'rainy_haor';
+
 export enum GamePhase {
   TITLE = 'TITLE',
+  MAP = 'MAP',
   PLAYING = 'PLAYING',
   DIALOGUE = 'DIALOGUE',
   EVIDENCE_LOG = 'EVIDENCE_LOG',
   RULES = 'RULES',
   CAUGHT = 'CAUGHT',
+  RESCUE_CHOICE = 'RESCUE_CHOICE',
   VICTORY = 'VICTORY',
 }
 
@@ -36,7 +42,15 @@ export interface RectObstacle {
   y: number;
   w: number;
   h: number;
-  kind: 'hut' | 'tea_stall' | 'police_outpost' | 'crate' | 'bench' | 'pier_rail';
+  kind:
+    | 'hut'
+    | 'tea_stall'
+    | 'police_outpost'
+    | 'crate'
+    | 'bench'
+    | 'pier_rail'
+    | 'stilt_hut'
+    | 'tea_bungalow';
   label?: string;
   roofColor?: string;
   hasLitWindow?: boolean;
@@ -56,7 +70,7 @@ export interface CoverZone {
   x: number;
   y: number;
   r: number;
-  kind: 'bamboo' | 'haystack' | 'boat_cover';
+  kind: 'bamboo' | 'haystack' | 'boat_cover' | 'golpata' | 'tea_row';
   label: string;
 }
 
@@ -148,8 +162,37 @@ export interface InteractPrompt {
   canExecute: boolean;
 }
 
+export interface RescueChoiceOption {
+  id: 'family_counseling' | 'authority_only';
+  title: string;
+  subtitle: string;
+  description: string;
+  trustDelta: number;
+  outcomeTitle: string;
+  outcomeSummary: string;
+  awarenessMessage: string;
+}
+
+export interface ChapterRescueChoice {
+  friendName: string;
+  promptTitle: string;
+  promptText: string;
+  options: [RescueChoiceOption, RescueChoiceOption];
+}
+
+export interface ChapterProgress {
+  completed: boolean;
+  bestStealthScore: number;
+  bestTimeSeconds: number | null;
+  trustEarned: number;
+  choiceId: 'family_counseling' | 'authority_only' | 'default' | null;
+  savedPhoto: EvidencePhoto | null;
+  savedClueIds: string[];
+}
+
 export interface HudSnapshot {
   phase: GamePhase;
+  activeChapterId: ChapterId;
   missionStep: MissionStep;
   suspicion: number;
   peakSuspicion: number;
@@ -178,6 +221,8 @@ export interface SavedProgress {
   bestTimeSeconds: number | null;
   savedPhoto: EvidencePhoto | null;
   savedClueIds: string[];
+  chapters: Record<ChapterId, ChapterProgress>;
+  lastChapterId: ChapterId;
   muted: boolean;
   masterVolume: number;
   voiceEnabled: boolean;
@@ -275,7 +320,7 @@ export const REPORT_VICTORY_LINES: DialogueLine[] = [
 ];
 
 export const CAUGHT_HINTS = {
-  visionCone: 'সন্দেহভাজনের লালচে-হলুদ দৃষ্টিসীমা এড়িয়ে চলুন। বাঁশঝাড়, খড়ের গাদা বা ঘাটের নৌকার আড়ালে দাঁড়ালে তারা আপনাকে দূর থেকে দেখতে পাবে না।',
+  visionCone: 'সন্দেহভাজনের লালচে-হলুদ দৃষ্টিসীমা এড়িয়ে চলুন। আড়ালের জায়গা (বাঁশঝাড়, গোলপাতা, চা-গাছ বা নৌকা)-এ দাঁড়ালে তারা আপনাকে দূর থেকে দেখতে পাবে না।',
   closeNoise: 'তাদের খুব কাছ দিয়ে দ্রুত হাঁটলে পায়ের শব্দে তারা পেছনে তাকাতে পারে। Shift চেপে (বা "চুপিচুপি" বাটনে ক্লিক করে) নিঃশব্দে হাঁটুন।',
   general: 'ধৈর্য ধরে সন্দেহভাজন লোকটির যাওয়ার পথ পর্যবেক্ষণ করুন। মিনিম্যাপের হলুদ বিন্দু ও রাফির পাশের তীরচিহ্ন আপনাকে নিরাপদ পথ দেখাবে।',
 };

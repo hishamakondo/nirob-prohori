@@ -59,6 +59,14 @@ const SCENE_PROMPTS: Record<string, string> = {
     'Atmospheric Bengali watercolor and gouache storybook illustration of a quiet village bamboo grove path (বাঁশঝাড়) in rural Bangladesh at golden twilight dusk. Tall arched green bamboo stalks framing a packed dirt footpath, drifting warm evening mist, tiny glowing golden fireflies, soft dappled amber lantern light in the distance near a hut. Serene mystery mood, no text, no watermarks, no violence.',
   tea_stall_alley:
     'Atmospheric Bengali watercolor and gouache storybook illustration of a cozy tin-roofed rural village tea stall (চায়ের দোকান) and narrow shadowed side alley in Bangladesh at dusk. Warm glowing hurricane lantern hanging under a bamboo awning, gentle kettle steam rising above wooden benches, dirt lane disappearing beside mud and tin village huts into cool twilight shadows. No text, no watermarks, no violence.',
+  sundarban_canal:
+    'Atmospheric Bengali watercolor and gouache storybook illustration of a misty mangrove tidal canal (সুন্দরবনের খাল) in southern Bangladesh at pale golden dawn. Fan-shaped golpata mangrove fronds lining the muddy banks, drifting white coastal fog over jade-teal water, a wooden fishing trawler moored beside a rustic timber stilt hut. Peaceful mystery mood, no text, no watermarks, no violence.',
+  golpata_dock:
+    'Atmospheric Bengali watercolor and gouache storybook illustration of a quiet wooden jetty emerging through dense golpata palm groves in Sundarbans Bangladesh during misty morning light. Soft pale-gold sunbeams cutting through coastal mist, a gentle hanging lantern on a timber post, calm reflective canal ripples. No text, no watermarks, no violence.',
+  sylhet_haor:
+    'Atmospheric Bengali watercolor and gouache storybook illustration of a rainy evening over a vast shimmering haor wetland (সিলেটের হাওর) in northeastern Bangladesh. Soft diagonal rain streaks, cool slate-blue water with raindrop ripples, a stone jetty lit by a warm amber lantern, distant misty hills and a small wooden country boat. Serene mystery mood, no text, no watermarks, no violence.',
+  tea_estate_path:
+    'Atmospheric Bengali watercolor and gouache storybook illustration of manicured terraced green tea garden rows (চা-বাগান) in Sylhet Bangladesh during gentle evening rain. Misty rolling tea hills, wet footpath curving toward a cozy lit tea bungalow veranda with warm glowing windows. No text, no watermarks, no violence.',
 };
 
 const CLUE_CONTEXT: Record<string, string> = {
@@ -66,6 +74,14 @@ const CLUE_CONTEXT: Record<string, string> = {
     'চায়ের দোকানের পেছনে পাওয়া হিসাবের কাগজ: "প্রতি মঙ্গলবার ও শুক্রবার সন্ধ্যার পর — বড় বাঁশের খুঁটির নিচে খামের লেনদেন। নতুন ছেলেদের কথা যেন বাজারের কেউ না জানে।"',
   clue_ghat_slip:
     'গুদামের পাশে পড়ে থাকা চিরকুট: "নৌকা ভিড়বে পূর্ব পাড়ের খেয়াঘাটে। লাল গামছা পরা লোকটির হাত থেকে পার্সেল বুঝে নিয়ে চর এলাকার গুদামে রাখবে।"',
+  clue_sundarban_log:
+    'মাঝিদের টংয়ের পেছনে পাওয়া খালের হিসাব: "ভোরের জোয়ার নামতেই বড় গোলপাতা ঘাটে ট্রলার থামবে। উপকূলের তরুণদের কাজের কথা বলে প্যাকেট পৌঁছে দেওয়ার দায়িত্ব কাদেরের।"',
+  clue_sundarban_net:
+    'জাল ও মালামাল ঘরের পাশে ভেজা চিরকুট: "মংলা ঘাটের চালান আজই খুলনার পথে যাবে। তানভীরকে ভোর পাঁচটায় খালের বাঁকে আসতে বলা হয়েছে।"',
+  clue_sylhet_slip:
+    'বাগান মোড়ের পেছনে বৃষ্টিভেজা চিরকুট: "বৃষ্টি নামলে হাওরের পাথরের জেটিতে কেউ থাকে না। চা-বাগানের ছাত্র নাহিদকে দিয়ে টিলার বাংলোর পাশে খামটা পৌঁছে দিতে হবে।"',
+  clue_sylhet_ledger:
+    'গুদামের পাশে পড়ে থাকা রসিদ খাতা: "হাওরের ওপার থেকে আসা চালান আজ রাতেই বড় শহরে পাঠানো হবে। পাথরের জেটির লণ্ঠনের আলো দুইবার নিভলে নৌকা ছাড়বে।"',
 };
 
 const INVESTIGATOR_META: Record<
@@ -91,6 +107,46 @@ const INVESTIGATOR_META: Record<
     speaker: 'রাফির তদন্ত নোট',
     instruction:
       'তুমি "নীরব প্রহরী" গেমের তদন্ত বোর্ড বিশ্লেষক। সংগৃহীত সূত্র ও ছবির ভিত্তিতে ২–৩ বাক্যে পরিষ্কার ও উৎসাহজনক বিশ্লেষণ এবং পরবর্তী নিরাপদ করণীয় দাও।',
+  },
+};
+
+const CHAPTER_INVESTIGATOR_OVERRIDES: Record<
+  number,
+  Record<string, { speaker: string; instruction: string }>
+> = {
+  2: {
+    headmaster: {
+      speaker: 'ফজলু মাঝি',
+      instruction:
+        'তুমি সুন্দরবন ও উপকূলীয় খালের প্রবীণ বনরক্ষী ও মুরুব্বি ফজলু মাঝি। রাফি কিশোর তানভীরকে গোপন পাচার চক্রের ফাঁদ থেকে বাঁচাতে ভোরের কুয়াশায় তথ্য সংগ্রহ করছে।',
+    },
+    tea_owner: {
+      speaker: 'মাঝিদের টংওয়ালা',
+      instruction:
+        'তুমি উপকূলীয় খালপাড়ে মাঝিদের চায়ের টংয়ের সৎ মালিক। ভোরবেলা ট্রলারের চলাচল ও কাদেরের গতিবিধি লক্ষ করেছ, তবে শান্তিপূর্ণ ও নিরাপদ থাকার পরামর্শ দাও।',
+    },
+    police: {
+      speaker: 'এসআই নাসির',
+      instruction:
+        'তুমি নৌ-পুলিশ পোস্টের দায়িত্বশীল কর্মকর্তা এসআই নাসির। রাফিকে গোলপাতা ঝাড়ের আড়ালে নিরাপদ থাকতে বলো এবং তানভীরের পরিবার ও কাউন্সেলিংয়ের প্রতি গুরুত্ব দাও।',
+    },
+  },
+  3: {
+    headmaster: {
+      speaker: 'জলিল চাচা',
+      instruction:
+        'তুমি সিলেটের চা-বাগানের প্রবীণ সর্দার জলিল চাচা। রাফি বৃষ্টির সন্ধ্যায় নাহিদকে বাঁচাতে হাওরের পাথরের জেটি থেকে প্রমাণ সংগ্রহ করছে।',
+    },
+    tea_owner: {
+      speaker: 'বাগান মোড়ের দোকানদার',
+      instruction:
+        'তুমি চা-বাগান মোড়ের দোকানের পর্যবেক্ষণশীল মালিক। বৃষ্টির সন্ধ্যায় রফিক মিয়া ও অজ্ঞাত মাঝির চলাচল দেখেছ; রাফিকে সাবধান থাকতে বলো।',
+    },
+    police: {
+      speaker: 'ওসি ফারুক',
+      instruction:
+        'তুমি হাওর পুলিশ ক্যাম্পের নম্র ও দায়িত্বশীল কর্মকর্তা ওসি ফারুক। রাফিকে নিরাপদে থেকে প্রমাণ জমা দিতে বলো এবং নাহিদের সহমর্মী পুনর্বাসনের গুরুত্ব বোঝাও।',
+    },
   },
 };
 
@@ -272,7 +328,9 @@ app.post('/api/ai/investigate', async (req, res) => {
   }
 
   const target = typeof req.body?.target === 'string' ? req.body.target : '';
-  const meta = INVESTIGATOR_META[target];
+  const chapterId = Number(req.body?.chapterId) || 1;
+  const meta =
+    CHAPTER_INVESTIGATOR_OVERRIDES[chapterId]?.[target] ?? INVESTIGATOR_META[target];
   if (!meta) {
     res.status(400).json({
       error: 'INVALID_TARGET',
@@ -293,8 +351,16 @@ app.post('/api/ai/investigate', async (req, res) => {
     .map((id) => CLUE_CONTEXT[id])
     .filter((text): text is string => Boolean(text));
 
+  const chapterLabel =
+    chapterId === 2
+      ? 'সুন্দরবন ও উপকূলীয় খাল (খুলনা/বরিশাল)'
+      : chapterId === 3
+      ? 'সিলেটের হাওর ও চা-বাগান (সিলেট)'
+      : 'মেঘনা পাড়ের খেয়াঘাট (চাঁদপুর)';
+
   const evidenceSummary = [
-    `খেয়াঘাটের গোপন ছবি: ${hasPhoto ? 'রাফি মন্টু ও অজ্ঞাত মাঝির লেনদেনের ছবি তুলেছে।' : 'এখনও তোলা হয়নি।'}`,
+    `অধ্যায় ও এলাকা: ${chapterLabel}`,
+    `ঘাটের/জেটির গোপন ছবি: ${hasPhoto ? 'রাফি গোপন লেনদেনের স্পষ্ট ছবি তুলেছে।' : 'এখনও তোলা হয়নি।'}`,
     clueLines.length > 0
       ? `সংগৃহীত সূত্রসমূহ:\n- ${clueLines.join('\n- ')}`
       : 'সংগৃহীত সূত্র: এখনও কোনো লিখিত সূত্র পাওয়া যায়নি।',

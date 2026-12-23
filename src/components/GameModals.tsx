@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
+  Compass,
   EyeOff,
   FileText,
   HeartHandshake,
@@ -9,14 +10,19 @@ import {
   MessageCircle,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
   Volume2,
   X,
 } from 'lucide-react';
+import { CHAPTER_CONFIGS } from '../game/chapters';
+import { getCompletedPlayableCount, getTotalCampaignTrust } from '../game/storage';
 import {
   ActiveDialogue,
+  ChapterId,
   CHARACTER_PORTRAITS,
   ClueNote,
   EvidencePhoto,
+  RescueChoiceOption,
   SavedProgress,
   toBengaliDigits,
 } from '../game/types';
@@ -30,18 +36,33 @@ function formatDuration(seconds: number): string {
 }
 
 interface TitleOverlayProps {
+  activeChapterId: ChapterId;
   savedProgress: SavedProgress;
   onStart: () => void;
+  onOpenMap: () => void;
 }
 
-export const TitleOverlay: React.FC<TitleOverlayProps> = ({ savedProgress, onStart }) => {
+export const TitleOverlay: React.FC<TitleOverlayProps> = ({
+  activeChapterId,
+  savedProgress,
+  onStart,
+  onOpenMap,
+}) => {
+  const chapter = CHAPTER_CONFIGS[activeChapterId];
+  const chapterProg = savedProgress.chapters[activeChapterId];
+  const totalTrust = getTotalCampaignTrust(savedProgress);
+  const completedCount = getCompletedPlayableCount(savedProgress);
+
   return (
     <div className="fixed inset-0 z-30 flex flex-col justify-between bg-gradient-to-t from-[#090f18]/94 via-[#0a131c]/62 to-[#090f18]/72 px-6 py-8 md:px-14 md:py-12">
-      <div className="flex items-center justify-between text-xs text-[#f4efe6]/80 md:text-sm">
-        <span>অধ্যায় ১ · মেঘনা পাড়ের খেয়াঘাট</span>
-        {savedProgress.chapterCompleted && (
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#f4efe6]/85 md:text-sm">
+        <span>
+          {chapter.codeLabel} · {chapter.title}
+        </span>
+        {(completedCount > 0 || totalTrust > 0) && (
           <span className="tabular-nums font-semibold text-[#8ef0c0]">
-            সর্বোচ্চ গোপনীয়তা {toBengaliDigits(savedProgress.bestStealthScore)}%
+            অভিযান সম্পন্ন {toBengaliDigits(completedCount)}/৩ · মানুষের আস্থা{' '}
+            {toBengaliDigits(totalTrust)}
           </span>
         )}
       </div>
@@ -51,24 +72,33 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({ savedProgress, onSta
           নীরব প্রহরী
         </h1>
         <p className="mt-3 text-lg font-semibold text-[#fbbf24] md:text-xl">
-          মেঘনা পাড়ের খেয়াঘাট
+          {chapter.title} · {chapter.moodLabel}
         </p>
         <p className="mt-5 max-w-lg text-base leading-relaxed text-[#f4efe6]/90 md:text-lg">
-          সন্ধ্যা নামছে গ্রামে। বন্ধু সাব্বিরকে এক গোপন চক্রের ফাঁদ থেকে বাঁচাতে রাফির কাছে কোনো অস্ত্র নেই—আছে কেবল বুদ্ধি, নীরবতা আর একটি ক্যামেরা।
+          মেঘনা পাড়ের গ্রাম থেকে সুন্দরবন ও সিলেটের হাওর—বন্ধুদের গোপন চক্রের ফাঁদ থেকে বাঁচাতে রাফির কাছে কোনো অস্ত্র নেই, আছে কেবল বুদ্ধি, নীরবতা আর একটি ক্যামেরা।
         </p>
 
-        <div className="mt-8 flex flex-wrap items-center gap-5">
+        <div className="mt-8 flex flex-wrap items-center gap-3.5">
           <button
             type="button"
             onClick={onStart}
-            className="whitespace-nowrap shrink-0 rounded-xl border-2 border-[#fbbf24] bg-[#f5a623] px-8 py-3.5 text-base font-bold text-[#141a18] shadow-[0_0_24px_rgba(245,166,35,0.35)] transition-all hover:bg-[#ffc04d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fbbf24]"
+            className="whitespace-nowrap shrink-0 rounded-xl border-2 border-[#fbbf24] bg-[#f5a623] px-7 py-3.5 text-base font-bold text-[#141a18] shadow-[0_0_24px_rgba(245,166,35,0.35)] transition-all hover:bg-[#ffc04d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fbbf24]"
           >
-            {savedProgress.chapterCompleted ? 'আবার খেলুন' : 'খেলা শুরু করুন'}
+            {chapterProg?.completed ? 'আবার খেলুন' : 'খেলা শুরু করুন'}
           </button>
-          <span className="text-xs text-[#cbd5e1] sm:text-sm">
-            WASD: হাঁটা · Shift: চুপিচুপি · E: ছবি · Space: কথা / সূত্র
-          </span>
+          <button
+            type="button"
+            onClick={onOpenMap}
+            className="flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border-2 border-[#38bdf8]/75 bg-[#0a101c]/90 px-6 py-3.5 text-base font-bold text-[#bae6fd] shadow-lg backdrop-blur-md transition-all hover:border-[#38bdf8] hover:bg-[#0e2a3d]"
+          >
+            <Compass className="h-5 w-5 text-[#38bdf8]" />
+            <span>অভিযান ম্যাপ</span>
+          </button>
         </div>
+
+        <p className="mt-4 text-xs text-[#cbd5e1] sm:text-sm">
+          WASD: হাঁটা · Shift: চুপিচুপি · E: ছবি · Space: কথা / সূত্র
+        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#cbd5e1]/75">
@@ -76,7 +106,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({ savedProgress, onSta
         <span aria-hidden="true">·</span>
         <span>সম্পূর্ণ বাংলা কণ্ঠ ও বাঁশির আবহ</span>
         <span aria-hidden="true">·</span>
-        <span>অগ্রগতি স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়</span>
+        <span>১–৩ নম্বর অধ্যায় এখনই খেলতে পারেন</span>
       </div>
     </div>
   );
@@ -143,7 +173,6 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
     <div className="fixed inset-x-0 bottom-5 z-40 flex justify-center px-4 md:bottom-8">
       <div className="w-full max-w-3xl animate-modal rounded-2xl border-2 border-[#fbbf24]/55 bg-[#0a101c]/94 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.72)] backdrop-blur-md md:p-6">
         <div className="flex items-start gap-4 md:gap-5">
-          {/* Painterly Character Portrait */}
           <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 border-[#fbbf24]/60 bg-[#131d2c] shadow-lg sm:h-24 sm:w-24 md:h-28 md:w-28">
             {!imgFailed ? (
               <img
@@ -160,7 +189,6 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
             )}
           </div>
 
-          {/* Speaker Info & Expressive Subtitle */}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f4efe6]/12 pb-2">
               <div className="flex flex-wrap items-baseline gap-2">
@@ -220,10 +248,13 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
 };
 
 interface RulesModalProps {
+  chapterId: ChapterId;
+  onOpenMap: () => void;
   onClose: () => void;
 }
 
-export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
+export const RulesModal: React.FC<RulesModalProps> = ({ chapterId, onOpenMap, onClose }) => {
+  const ch = CHAPTER_CONFIGS[chapterId];
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#060a12]/80 p-4 backdrop-blur-sm">
       <div className="max-h-[88vh] w-full max-w-xl animate-modal overflow-y-auto rounded-2xl border-2 border-[#f4efe6]/20 bg-[#0a101c]/95 p-6 shadow-2xl md:p-7">
@@ -244,11 +275,19 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
 
         <div className="mt-5 space-y-4 text-sm leading-relaxed text-[#e2e8f0]">
           <div className="rounded-xl border border-[#f4efe6]/12 bg-[#11192a]/85 p-4">
-            <h3 className="font-bold text-[#fbbf24]">অভিযানের ৩টি ধাপ</h3>
+            <h3 className="font-bold text-[#fbbf24]">
+              {ch.codeLabel}: {ch.title} — অভিযানের ৩টি ধাপ
+            </h3>
             <ol className="mt-2 list-decimal space-y-1.5 pl-5">
-              <li>বটগাছের নিচে শফিকুল স্যারের কাছে গিয়ে <strong>Space</strong> চেপে দায়িত্ব বুঝে নিন।</li>
-              <li>সন্দেহভাজন মন্টুকে লুকিয়ে অনুসরণ করুন; খেয়াঘাটে মাঝির সাথে সাক্ষাতের সময় বাঁশঝাড়ে লুকিয়ে <strong>E</strong> চেপে ছবি তুলুন।</li>
-              <li>গ্রামের ২টি আলোকিত গোপন সূত্র <strong>Space</strong> চেপে সংগ্রহ করে শফিকুল স্যার অথবা পুলিশ ফাঁড়িতে জমা দিন।</li>
+              <li>
+                <strong>{ch.mentorName}</strong>-এর কাছে গিয়ে <strong>Space</strong> চেপে দায়িত্ব বুঝে নিন।
+              </li>
+              <li>
+                সন্দেহভাজন <strong>{ch.courierName}</strong>-কে লুকিয়ে অনুসরণ করুন; জেটি বা ঘাটে সাক্ষাতের সময় <strong>E</strong> চেপে ছবি তুলুন।
+              </li>
+              <li>
+                ২টি আলোকিত গোপন সূত্র <strong>Space</strong> চেপে সংগ্রহ করে <strong>{ch.mentorName}</strong> অথবা <strong>{ch.policeName}</strong>-এর কাছে জমা দিন।
+              </li>
             </ol>
           </div>
 
@@ -257,9 +296,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
               <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-[#5eead4]" />
               <div>
                 <p className="font-bold text-[#f4efe6]">চুপিচুপি (Shift)</p>
-                <p className="mt-0.5 text-xs text-[#cbd5e1]">
-                  বাঁশঝাড়, খড়ের গাদা বা নৌকার আড়ালে থাকলে সন্দেহভাজনরা আপনাকে দূর থেকে দেখতে পাবে না।
-                </p>
+                <p className="mt-0.5 text-xs text-[#cbd5e1]">{ch.coverStealthTip}</p>
               </div>
             </div>
             <div className="flex items-start gap-3 rounded-xl border border-[#fbbf24]/45 bg-[#231b0b]/80 p-3.5">
@@ -267,7 +304,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
               <div>
                 <p className="font-bold text-[#f4efe6]">ছবি তুলুন (E)</p>
                 <p className="mt-0.5 text-xs text-[#cbd5e1]">
-                  খেয়াঘাটে মন্টু ও মাঝি দেখা করার সময় ক্যামেরা বাটনটি উজ্জ্বল হয়ে উঠবে—তখন চাপুন।
+                  সাক্ষাত চলার সময় ক্যামেরা বাটনটি উজ্জ্বল হয়ে উঠবে—তখন চাপুন।
                 </p>
               </div>
             </div>
@@ -276,7 +313,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
               <div>
                 <p className="font-bold text-[#f4efe6]">কথা / সূত্র (Space)</p>
                 <p className="mt-0.5 text-xs text-[#cbd5e1]">
-                  শফিকুল স্যার, ওসি কামাল বা চিরকুটের পাশে গিয়ে Space চেপে কথা বলুন ও সূত্র সংগ্রহ করুন।
+                  {ch.mentorName}, {ch.policeName} বা চিরকুটের পাশে গিয়ে Space চাপুন।
                 </p>
               </div>
             </div>
@@ -285,14 +322,22 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
               <div>
                 <p className="font-bold text-[#f4efe6]">প্রমাণ নোট (Tab)</p>
                 <p className="mt-0.5 text-xs text-[#cbd5e1]">
-                  যেকোনো সময় তোলা ছবি এবং সংগৃহীত গোপন চিরকুটগুলো আবার পড়ে দেখতে পারেন।
+                  ছবি, গোপন চিরকুট, দৃশ্যপট ও তদন্ত বোর্ড যেকোনো সময় দেখতে পারেন।
                 </p>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onOpenMap}
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border-2 border-[#38bdf8]/60 bg-[#0d2233] px-4 py-2.5 text-sm font-bold text-[#bae6fd] hover:border-[#38bdf8]"
+          >
+            <Compass className="h-4 w-4" />
+            <span>অভিযান ম্যাপ</span>
+          </button>
           <button
             type="button"
             onClick={onClose}
@@ -307,27 +352,34 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
 };
 
 interface EvidenceLogModalProps {
+  chapterId: ChapterId;
   photo: EvidencePhoto | null;
   clues: ClueNote[];
   onClose: () => void;
 }
 
 export const EvidenceLogModal: React.FC<EvidenceLogModalProps> = ({
+  chapterId,
   photo,
   clues,
   onClose,
 }) => {
   const [tab, setTab] = useState<'evidence' | 'scenes' | 'board'>('evidence');
   const collectedCount = clues.filter((c) => c.collected).length;
+  const ch = CHAPTER_CONFIGS[chapterId];
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#060a12]/82 p-4 backdrop-blur-sm">
       <div className="max-h-[90vh] w-full max-w-4xl animate-modal overflow-y-auto rounded-2xl border-2 border-[#f4efe6]/20 bg-[#0a101c]/95 p-5 shadow-2xl md:p-7">
         <div className="flex items-start justify-between gap-4 border-b border-[#f4efe6]/12 pb-4">
           <div>
-            <h2 className="font-display text-2xl font-bold text-[#f4efe6]">প্রমাণ নোট</h2>
+            <h2 className="font-display text-2xl font-bold text-[#f4efe6]">
+              প্রমাণ নোট · {ch.codeLabel}
+            </h2>
             <p className="mt-1 text-xs text-[#cbd5e1] sm:text-sm">
-              মোট সংগৃহীত: {toBengaliDigits(collectedCount + (photo ? 1 : 0))}/{toBengaliDigits(clues.length + 1)} · ছবি: {photo ? 'সংরক্ষিত' : 'বাকি'} · সূত্র: {toBengaliDigits(collectedCount)}/{toBengaliDigits(clues.length)}
+              মোট সংগৃহীত: {toBengaliDigits(collectedCount + (photo ? 1 : 0))}/
+              {toBengaliDigits(clues.length + 1)} · ছবি: {photo ? 'সংরক্ষিত' : 'বাকি'} · সূত্র:{' '}
+              {toBengaliDigits(collectedCount)}/{toBengaliDigits(clues.length)}
             </p>
           </div>
           <button
@@ -340,7 +392,6 @@ export const EvidenceLogModal: React.FC<EvidenceLogModalProps> = ({
           </button>
         </div>
 
-        {/* Clean Segmented Tabs */}
         <div
           role="tablist"
           aria-label="প্রমাণ নোট বিভাগ"
@@ -393,14 +444,14 @@ export const EvidenceLogModal: React.FC<EvidenceLogModalProps> = ({
               <div>
                 <div className="mb-2 flex items-center gap-2 text-sm font-bold text-[#fbbf24]">
                   <Camera className="h-4 w-4" />
-                  <span>খেয়াঘাটের গোপন ছবি</span>
+                  <span>গোপন সাক্ষাতের ছবি</span>
                 </div>
                 {photo ? (
                   <div className="overflow-hidden rounded-xl border border-[#f4efe6]/18 bg-[#0e1522]">
                     {photo.dataUrl ? (
                       <img
                         src={photo.dataUrl}
-                        alt="খেয়াঘাটের গোপন সাক্ষাতের ছবি"
+                        alt="সংগৃহীত গোপন সাক্ষাতের ছবি"
                         className="w-full object-cover"
                       />
                     ) : (
@@ -415,7 +466,7 @@ export const EvidenceLogModal: React.FC<EvidenceLogModalProps> = ({
                   </div>
                 ) : (
                   <div className="rounded-xl border border-dashed border-[#f4efe6]/25 bg-[#101827] px-5 py-8 text-center text-sm text-[#cbd5e1]">
-                    এখনও কোনো ছবি তোলা হয়নি। খেয়াঘাটের বাঁশঝাড়ে লুকিয়ে থেকে সাক্ষাতের সময় E বাটনে চাপ দিন।
+                    এখনও কোনো ছবি তোলা হয়নি। সাক্ষাতের সময় নিরাপদ আড়াল থেকে E বাটনে চাপ দিন।
                   </div>
                 )}
               </div>
@@ -457,10 +508,10 @@ export const EvidenceLogModal: React.FC<EvidenceLogModalProps> = ({
             </>
           )}
 
-          {tab === 'scenes' && <SceneCardsTab />}
+          {tab === 'scenes' && <SceneCardsTab chapterId={chapterId} />}
 
           {tab === 'board' && (
-            <InvestigationBoardTab hasPhoto={Boolean(photo)} clues={clues} />
+            <InvestigationBoardTab chapterId={chapterId} hasPhoto={Boolean(photo)} clues={clues} />
           )}
         </div>
 
@@ -525,41 +576,135 @@ export const CaughtModal: React.FC<CaughtModalProps> = ({ hint, onRetry, onTitle
   );
 };
 
+interface RescueChoiceModalProps {
+  chapterId: ChapterId;
+  onChoose: (option: RescueChoiceOption) => void;
+}
+
+export const RescueChoiceModal: React.FC<RescueChoiceModalProps> = ({ chapterId, onChoose }) => {
+  const ch = CHAPTER_CONFIGS[chapterId];
+  const rc = ch.rescueChoice;
+  if (!rc) return null;
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#060c14]/88 p-4 backdrop-blur-md">
+      <div className="w-full max-w-2xl animate-modal rounded-2xl border-2 border-[#fbbf24]/55 bg-[#0a101c]/95 p-6 shadow-2xl md:p-8">
+        <div className="flex items-center gap-2.5 text-[#5eead4]">
+          <HeartHandshake className="h-6 w-6 shrink-0" />
+          <span className="text-xs font-bold sm:text-sm">
+            {ch.codeLabel} · মানুষের আস্থা ও উদ্ধার সিদ্ধান্ত
+          </span>
+        </div>
+
+        <h2 className="font-display mt-3 text-2xl font-bold text-[#f4efe6] md:text-3xl">
+          {rc.promptTitle}
+        </h2>
+        <p className="mt-2.5 text-sm leading-relaxed text-[#e2e8f0] md:text-base">
+          {rc.promptText}
+        </p>
+
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          {rc.options.map((opt, idx) => {
+            const isEmpathetic = idx === 0;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChoose(opt)}
+                className={`flex flex-col rounded-2xl border-2 p-5 text-left transition-all ${
+                  isEmpathetic
+                    ? 'border-[#10b981]/65 bg-[#0d221f] hover:border-[#34d399] hover:shadow-[0_0_24px_rgba(16,185,129,0.22)]'
+                    : 'border-[#38bdf8]/50 bg-[#0d1c2e] hover:border-[#38bdf8] hover:shadow-[0_0_20px_rgba(56,189,248,0.2)]'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {isEmpathetic ? (
+                    <HeartHandshake className="h-5 w-5 text-[#5eead4]" />
+                  ) : (
+                    <ShieldCheck className="h-5 w-5 text-[#7dd3fc]" />
+                  )}
+                  <span
+                    className={`text-xs font-bold ${
+                      isEmpathetic ? 'text-[#8ef0c0]' : 'text-[#bae6fd]'
+                    }`}
+                  >
+                    {opt.subtitle}
+                  </span>
+                </div>
+                <h3 className="font-display mt-2.5 text-lg font-bold text-[#f4efe6]">
+                  {opt.title}
+                </h3>
+                <p className="mt-2 flex-1 text-xs leading-relaxed text-[#cbd5e1] sm:text-sm">
+                  {opt.description}
+                </p>
+                <span
+                  className={`mt-4 inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs font-bold ${
+                    isEmpathetic
+                      ? 'bg-[#10b981] text-[#052019]'
+                      : 'bg-[#38bdf8] text-[#071826]'
+                  }`}
+                >
+                  এই সিদ্ধান্ত নিন
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 interface VictoryModalProps {
+  chapterId: ChapterId;
   peakSuspicion: number;
   elapsedSeconds: number;
+  trustEarned: number;
+  totalCampaignTrust: number;
+  outcomeTitle: string;
+  outcomeSummary: string;
+  awarenessMessage: string;
   photo: EvidencePhoto | null;
   clues: ClueNote[];
+  onOpenMap: () => void;
   onReplay: () => void;
   onTitle: () => void;
 }
 
 export const VictoryModal: React.FC<VictoryModalProps> = ({
+  chapterId,
   peakSuspicion,
   elapsedSeconds,
+  trustEarned,
+  totalCampaignTrust,
+  outcomeTitle,
+  outcomeSummary,
+  awarenessMessage,
   photo,
   clues,
+  onOpenMap,
   onReplay,
   onTitle,
 }) => {
   const stealthScore = Math.max(0, 100 - peakSuspicion);
+  const ch = CHAPTER_CONFIGS[chapterId];
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#071112]/86 p-4 backdrop-blur-sm">
       <div className="max-h-[90vh] w-full max-w-2xl animate-modal overflow-y-auto rounded-2xl border-2 border-[#2dd4bf]/45 bg-[#0a101c]/95 p-6 shadow-2xl md:p-8">
         <div className="flex items-center gap-3 text-[#5eead4]">
           <HeartHandshake className="h-7 w-7 shrink-0" />
-          <span className="text-sm font-semibold">অধ্যায় ১ সমাপ্ত · মেঘনা পাড়ের খেয়াঘাট</span>
+          <span className="text-sm font-semibold">
+            {ch.codeLabel} সমাপ্ত · {ch.title}
+          </span>
         </div>
 
         <h2 className="font-display mt-3 text-3xl font-bold text-[#f4efe6] [text-wrap:balance]">
-          সাব্বিরকে বাঁচানোর প্রথম ধাপ সফল
+          {outcomeTitle}
         </h2>
-        <p className="mt-3 text-base leading-relaxed text-[#e2e8f0]">
-          রাফির সংগৃহীত ছবি ও দুটি গোপন সূত্রের সাহায্যে পুলিশ ফাঁড়ি খেয়াঘাটের পাচার পথটি বন্ধ করতে পেরেছে। শফিকুল স্যার ও পরিবারের ভালোবাসায় সাব্বির আবারও স্কুলে ও বন্ধুদের মাঝে ফিরে আসার সাহস পাচ্ছে।
-        </p>
+        <p className="mt-3 text-base leading-relaxed text-[#e2e8f0]">{outcomeSummary}</p>
 
-        <div className="mt-6 grid grid-cols-3 gap-4 border-y border-[#f4efe6]/14 py-4">
+        <div className="mt-6 grid grid-cols-2 gap-4 border-y border-[#f4efe6]/14 py-4 sm:grid-cols-4">
           <div>
             <p className="text-xs text-[#94a3b8]">গোপনীয়তা স্কোর</p>
             <p className="tabular-nums mt-1 text-2xl font-bold text-[#5eead4]">
@@ -567,15 +712,23 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             </p>
           </div>
           <div>
+            <p className="text-xs text-[#94a3b8]">মানুষের আস্থা</p>
+            <p className="tabular-nums mt-1 text-2xl font-bold text-[#8ef0c0]">
+              +{toBengaliDigits(trustEarned)}
+            </p>
+            <p className="text-[11px] text-[#94a3b8]">মোট {toBengaliDigits(totalCampaignTrust)}</p>
+          </div>
+          <div>
             <p className="text-xs text-[#94a3b8]">ব্যয়িত সময়</p>
-            <p className="tabular-nums mt-1 text-2xl font-bold text-[#f4efe6]">
+            <p className="tabular-nums mt-1 text-xl font-bold text-[#f4efe6]">
               {formatDuration(elapsedSeconds)}
             </p>
           </div>
           <div>
             <p className="text-xs text-[#94a3b8]">জমা প্রমাণ</p>
             <p className="tabular-nums mt-1 text-2xl font-bold text-[#fbbf24]">
-              {toBengaliDigits(clues.filter((c) => c.collected).length + (photo ? 1 : 0))}/{toBengaliDigits(clues.length + 1)}
+              {toBengaliDigits(clues.filter((c) => c.collected).length + (photo ? 1 : 0))}/
+              {toBengaliDigits(clues.length + 1)}
             </p>
           </div>
         </div>
@@ -593,18 +746,24 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
         <div className="mt-5 rounded-xl border border-[#fbbf24]/30 bg-[#11192a] p-4">
           <h3 className="text-sm font-bold text-[#fbbf24]">তরুণদের জন্য একটি বার্তা</h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#e2e8f0]">
-            মাদকের ফাঁদে কোনো বন্ধু জড়িয়ে পড়লে তাকে এড়িয়ে যাবেন না, আবার নিজেও একা ঝুঁকি নেবেন না। বিশ্বস্ত শিক্ষক, অভিভাবক বা স্থানীয় প্রশাসনের কাছে দ্রুত জানান—সঠিক সময়ের একটুকু সাহস একটি সুন্দর জীবন বাঁচাতে পারে।
-          </p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#e2e8f0]">{awarenessMessage}</p>
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={onTitle}
-            className="whitespace-nowrap shrink-0 rounded-xl border-2 border-[#f4efe6]/20 px-5 py-2.5 text-sm font-semibold text-[#f4efe6]/90 hover:bg-[#f4efe6]/10"
+            className="whitespace-nowrap shrink-0 rounded-xl border-2 border-[#f4efe6]/20 px-4 py-2.5 text-sm font-semibold text-[#f4efe6]/90 hover:bg-[#f4efe6]/10"
           >
             মূল পর্দা
+          </button>
+          <button
+            type="button"
+            onClick={onOpenMap}
+            className="flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border-2 border-[#38bdf8]/75 bg-[#0c2638] px-5 py-2.5 text-sm font-bold text-[#bae6fd] transition-colors hover:border-[#38bdf8] hover:bg-[#123852]"
+          >
+            <Compass className="h-4 w-4" />
+            <span>অভিযান ম্যাপ</span>
           </button>
           <button
             type="button"

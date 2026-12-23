@@ -1,10 +1,19 @@
-import { CHARACTER_PORTRAITS } from './types';
+import { CHARACTER_PORTRAITS, ChapterId } from './types';
 
-export type SceneId = 'meghna_ghat' | 'bamboo_grove' | 'tea_stall_alley';
+export type SceneId =
+  | 'meghna_ghat'
+  | 'bamboo_grove'
+  | 'tea_stall_alley'
+  | 'sundarban_canal'
+  | 'golpata_dock'
+  | 'sylhet_haor'
+  | 'tea_estate_path';
+
 export type InvestigatorTarget = 'headmaster' | 'tea_owner' | 'police' | 'analyze';
 
 export interface SceneCardMeta {
   id: SceneId;
+  chapterId: ChapterId;
   title: string;
   subtitle: string;
   description: string;
@@ -29,59 +38,164 @@ export interface InvestigationReply {
 export const SCENE_CARDS: SceneCardMeta[] = [
   {
     id: 'meghna_ghat',
+    chapterId: 1,
     title: 'মেঘনা খেয়াঘাট (সন্ধ্যা)',
     subtitle: 'কাঠের জেটি ও বাঁধা নৌকা',
     description: 'কুয়াশাচ্ছন্ন নদীর পাড়ে হ্যারিকেনের আলোয় সন্ধ্যায় গোপন সাক্ষাতের মূল স্থান।',
   },
   {
     id: 'bamboo_grove',
+    chapterId: 1,
     title: 'বাঁশঝাড়ের ছায়াপথ',
     subtitle: 'নিরাপদ লুকানোর আড়াল',
     description: 'ঘন বাঁশের পাতার আড়ালে ও জোনাকির আলোয় চোখ এড়িয়ে নজরদারির পথ।',
   },
   {
     id: 'tea_stall_alley',
+    chapterId: 1,
     title: 'চায়ের দোকানের গলি',
     subtitle: 'সন্দেহভাজনদের আড্ডা ও সূত্র',
     description: 'টিনের চালের দোকানের পেছনের নির্জন গলি—যেখানে প্রথম হিসাবের কাগজ পাওয়া যায়।',
   },
+  {
+    id: 'sundarban_canal',
+    chapterId: 2,
+    title: 'সুন্দরবন উপকূলীয় খাল (ভোর)',
+    subtitle: 'কুয়াশা ও জোয়ারের বাঁক',
+    description: 'ভোরের সোনালি কুয়াশায় ম্যানগ্রোভ খালের ভেতর দিয়ে চলা গোপন ট্রলার পথ।',
+  },
+  {
+    id: 'golpata_dock',
+    chapterId: 2,
+    title: 'গোলপাতা ঝাড় ও কাঠের জেটি',
+    subtitle: 'ভোরের আড়াল ও নজরদারি',
+    description: 'ঘন গোলপাতা পাতার আড়াল থেকে কাঠের জেটির লেনদেন ক্যামেরাবন্দি করার নিরাপদ জায়গা।',
+  },
+  {
+    id: 'sylhet_haor',
+    chapterId: 3,
+    title: 'সিলেটের হাওর জেটি (বৃষ্টিসন্ধ্যা)',
+    subtitle: 'বৃষ্টি ও পাথরের ঘাট',
+    description: 'ঝিরঝিরে বৃষ্টির ভেতর লণ্ঠনের আলোয় ঝলমল করা হাওরের পাথরের জেটি।',
+  },
+  {
+    id: 'tea_estate_path',
+    chapterId: 3,
+    title: 'চা-বাগানের সবুজ সারি',
+    subtitle: 'টিলা ও বৃষ্টির আড়াল',
+    description: 'সুসজ্জিত চা-গাছের সারির ভেতর দিয়ে বাংলোর পেছনে যাওয়ার শান্ত নিরাপদ পথ।',
+  },
 ];
 
-export const INVESTIGATION_TARGETS: InvestigatorProfile[] = [
-  {
-    id: 'headmaster',
-    name: 'শফিকুল স্যার',
-    role: 'প্রধান শিক্ষক',
-    portrait: CHARACTER_PORTRAITS.headmaster,
-    suggestedQuestions: [
-      'সাব্বিরকে কীভাবে নিরাপদে ফিরিয়ে আনব?',
-      'খেয়াঘাটে যাওয়ার সবচেয়ে নিরাপদ পথ কোনটি?',
-      'এখন পর্যন্ত পাওয়া সূত্র নিয়ে কী করব?',
-    ],
-  },
-  {
-    id: 'tea_owner',
-    name: 'করিমন চাচা',
-    role: 'চায়ের দোকানদার',
-    portrait: CHARACTER_PORTRAITS.narrator,
-    suggestedQuestions: [
-      'লাল গামছা পরা মন্টু কখন ঘাটের দিকে যায়?',
-      'দোকানের পেছনের গলিতে কাউকে দেখেছেন?',
-      'সাব্বির আজ সন্ধ্যায় এদিকে এসেছিল?',
-    ],
-  },
-  {
-    id: 'police',
-    name: 'ওসি কামাল',
-    role: 'পুলিশ ফাঁড়ি',
-    portrait: CHARACTER_PORTRAITS.police,
-    suggestedQuestions: [
-      'কী ধরনের প্রমাণ পেলে ব্যবস্থা নেওয়া যাবে?',
-      'আমি কীভাবে নিজেকে নিরাপদ রাখব?',
-      'চক্রটি ধরা পড়লে সাব্বিরের কী হবে?',
-    ],
-  },
-];
+export const INVESTIGATION_TARGETS_BY_CHAPTER: Record<ChapterId, InvestigatorProfile[]> = {
+  1: [
+    {
+      id: 'headmaster',
+      name: 'শফিকুল স্যার',
+      role: 'প্রধান শিক্ষক',
+      portrait: CHARACTER_PORTRAITS.headmaster,
+      suggestedQuestions: [
+        'সাব্বিরকে কীভাবে নিরাপদে ফিরিয়ে আনব?',
+        'খেয়াঘাটে যাওয়ার সবচেয়ে নিরাপদ পথ কোনটি?',
+        'এখন পর্যন্ত পাওয়া সূত্র নিয়ে কী করব?',
+      ],
+    },
+    {
+      id: 'tea_owner',
+      name: 'করিমন চাচা',
+      role: 'চায়ের দোকানদার',
+      portrait: CHARACTER_PORTRAITS.narrator,
+      suggestedQuestions: [
+        'লাল গামছা পরা মন্টু কখন ঘাটের দিকে যায়?',
+        'দোকানের পেছনের গলিতে কাউকে দেখেছেন?',
+        'সাব্বির আজ সন্ধ্যায় এদিকে এসেছিল?',
+      ],
+    },
+    {
+      id: 'police',
+      name: 'ওসি কামাল',
+      role: 'পুলিশ ফাঁড়ি',
+      portrait: CHARACTER_PORTRAITS.police,
+      suggestedQuestions: [
+        'কী ধরনের প্রমাণ পেলে ব্যবস্থা নেওয়া যাবে?',
+        'আমি কীভাবে নিজেকে নিরাপদ রাখব?',
+        'চক্রটি ধরা পড়লে সাব্বিরের কী হবে?',
+      ],
+    },
+  ],
+  2: [
+    {
+      id: 'headmaster',
+      name: 'ফজলু মাঝি',
+      role: 'বনরক্ষী ও মুরুব্বি',
+      portrait: CHARACTER_PORTRAITS.headmaster,
+      suggestedQuestions: [
+        'তানভীরকে কীভাবে নিরাপদে ফিরিয়ে আনব?',
+        'গোলপাতা ঝাড়ের কোন দিক দিয়ে জেটিতে যাব?',
+        'এখন পর্যন্ত পাওয়া সূত্র কী বলছে?',
+      ],
+    },
+    {
+      id: 'tea_owner',
+      name: 'মাঝিদের টংওয়ালা',
+      role: 'খালপাড়ের দোকান',
+      portrait: CHARACTER_PORTRAITS.narrator,
+      suggestedQuestions: [
+        'কাদের কখন ট্রলারের কাছে যায়?',
+        'টংয়ের পেছনে কোনো কাগজ পড়ে থাকতে দেখেছেন?',
+        'তানভীর ভোরবেলা এদিকে এসেছিল?',
+      ],
+    },
+    {
+      id: 'police',
+      name: 'এসআই নাসির',
+      role: 'নৌ-পুলিশ পোস্ট',
+      portrait: CHARACTER_PORTRAITS.police,
+      suggestedQuestions: [
+        'উপকূলীয় খালের পথ বন্ধ করতে কী প্রমাণ চাই?',
+        'তানভীরের পরিবারকে কীভাবে যুক্ত করব?',
+        'আমি কীভাবে নিরাপদ থাকব?',
+      ],
+    },
+  ],
+  3: [
+    {
+      id: 'headmaster',
+      name: 'জলিল চাচা',
+      role: 'চা-বাগানের সর্দার',
+      portrait: CHARACTER_PORTRAITS.headmaster,
+      suggestedQuestions: [
+        'নাহিদকে কীভাবে ভয়মুক্ত করে ফিরিয়ে আনব?',
+        'চা-গাছের সারির আড়াল কীভাবে ব্যবহার করব?',
+        'হাওরের পাথরের জেটিতে কী ঘটছে?',
+      ],
+    },
+    {
+      id: 'tea_owner',
+      name: 'বাগান মোড়ের দোকানদার',
+      role: 'দোকানদার',
+      portrait: CHARACTER_PORTRAITS.narrator,
+      suggestedQuestions: [
+        'বৃষ্টিতে রফিক কোন পথে হাওরে যায়?',
+        'দোকানের পেছনে কোনো চিরকুট দেখেছেন?',
+        'নাহিদ আজ এদিকে এসেছিল?',
+      ],
+    },
+    {
+      id: 'police',
+      name: 'ওসি ফারুক',
+      role: 'হাওর পুলিশ ক্যাম্প',
+      portrait: CHARACTER_PORTRAITS.police,
+      suggestedQuestions: [
+        'এই রুটটি কীভাবে বড় শহরের সাথে যুক্ত?',
+        'নাহিদের জন্য কাউন্সেলিং কতটা জরুরি?',
+        'কোন প্রমাণ পেলে ব্যবস্থা নেবেন?',
+      ],
+    },
+  ],
+};
+
+export const INVESTIGATION_TARGETS: InvestigatorProfile[] = INVESTIGATION_TARGETS_BY_CHAPTER[1];
 
 const DB_NAME = 'nirob_prohori_scene_cache_v1';
 const STORE_NAME = 'scene_images';
@@ -211,6 +325,7 @@ export async function generateOrLoadSceneCard(sceneId: SceneId): Promise<{
 }
 
 function buildFallbackReply(
+  chapterId: ChapterId,
   target: InvestigatorTarget,
   question: string,
   hasPhoto: boolean,
@@ -218,6 +333,9 @@ function buildFallbackReply(
 ): InvestigationReply {
   const q = question.toLowerCase();
   const clueCount = collectedClueIds.length;
+  const profiles = INVESTIGATION_TARGETS_BY_CHAPTER[chapterId];
+  const mentorName = profiles[0].name;
+  const policeName = profiles[2].name;
 
   if (target === 'analyze') {
     if (hasPhoto && clueCount >= 2) {
@@ -225,8 +343,7 @@ function buildFallbackReply(
         target,
         speaker: 'রাফির তদন্ত নোট',
         source: 'fallback',
-        answer:
-          'তিনটি প্রমাণই এখন মিলে গেছে! খেয়াঘাটের ছবি, চায়ের দোকানের হিসাব ও গুদামের চিরকুট প্রমাণ করে পূর্ব পাড় থেকে সন্ধ্যায় গোপন লেনদেন চলে। এখনই শফিকুল স্যার অথবা ওসি কামালের কাছে সব জমা দাও।',
+        answer: `তিনটি প্রমাণই এখন মিলে গেছে! এখনই ${mentorName} অথবা ${policeName}-এর কাছে সব জমা দিয়ে পরের সিদ্ধান্ত নিন।`,
       };
     }
     if (hasPhoto && clueCount < 2) {
@@ -235,7 +352,7 @@ function buildFallbackReply(
         speaker: 'রাফির তদন্ত নোট',
         source: 'fallback',
         answer:
-          'মন্টু ও মাঝির সাক্ষাতের ছবি দারুণ প্রমাণ হিসেবে পাওয়া গেছে। এখন চায়ের দোকানের পেছনে এবং দক্ষিণ গুদামের পাশে থাকা বাকি সূত্রগুলো Space চেপে সংগ্রহ করলে পুরো রুটটি পরিষ্কার হয়ে যাবে।',
+          'ঘাটের সাক্ষাতের ছবি দারুণ প্রমাণ হিসেবে পাওয়া গেছে। এবার বাকি গোপন চিরকুট ও হিসাবগুলো Space চেপে সংগ্রহ করলে পুরো রুটটি পরিষ্কার হয়ে যাবে।',
       };
     }
     if (!hasPhoto && clueCount > 0) {
@@ -244,18 +361,74 @@ function buildFallbackReply(
         speaker: 'রাফির তদন্ত নোট',
         source: 'fallback',
         answer:
-          'লিখিত সূত্রগুলো ইঙ্গিত দিচ্ছে সন্ধ্যায় খেয়াঘাটে কোনো গোপন লেনদেন হয়। এবার বাঁশঝাড় বা নৌকার আড়ালে লুকিয়ে থেকে সাক্ষাতের সময় E চেপে ছবি তুলে ফেলো।',
+          'লিখিত সূত্রগুলো গোপন লেনদেনের ইঙ্গিত দিচ্ছে। এবার নিরাপদ আড়ালে লুকিয়ে থেকে সাক্ষাতের সময় E চেপে ছবি তুলে ফেলুন।',
       };
     }
     return {
       target,
       speaker: 'রাফির তদন্ত নোট',
       source: 'fallback',
-      answer:
-        'তদন্ত এখনও শুরু হয়নি। প্রথমে বটগাছের নিচে শফিকুল স্যারের সাথে কথা বলো, তারপর মন্টুকে নিঃশব্দে অনুসরণ করে খেয়াঘাটের ছবি ও ২টি গোপন সূত্র সংগ্রহ করো।',
+      answer: `তদন্ত শুরু করতে প্রথমে ${mentorName}-এর সাথে কথা বলুন, তারপর আড়াল নিয়ে সন্দেহভাজনের পিছু নিয়ে ছবি ও ২টি সূত্র সংগ্রহ করুন।`,
     };
   }
 
+  if (chapterId === 2) {
+    if (target === 'tea_owner') {
+      return {
+        target,
+        speaker: 'মাঝিদের টংওয়ালা',
+        source: 'fallback',
+        answer:
+          'ভোরের কুয়াশায় কাদের প্রায়ই টংয়ের পেছন দিয়ে কাঠের জেটিতে যায়। Shift চেপে নিঃশব্দে গোলপাতা ঝাড়ের আড়ালে গিয়ে দেখে এসো—কিন্তু সরাসরি সামনে পড়ো না!',
+      };
+    }
+    if (target === 'police') {
+      return {
+        target,
+        speaker: 'এসআই নাসির',
+        source: 'fallback',
+        answer:
+          'খালের ট্রলারের ছবি আর দুটি সূত্র পেলেই আমরা দ্রুত রুটটি বন্ধ করতে পারব। আর তানভীরকে ভয় না দেখিয়ে পরিবার ও কাউন্সেলিংয়ের মাধ্যমে ফেরানোই আমাদের মূল লক্ষ্য।',
+      };
+    }
+    return {
+      target,
+      speaker: 'ফজলু মাঝি',
+      source: 'fallback',
+      answer:
+        'তানভীর ভালো ছেলে, কিন্তু কাজের প্রলোভনে ভুল পথে জড়াচ্ছে। গোলপাতা ঝাড়ে লুকিয়ে থেকে E চেপে জেটির ছবি আর Space চেপে সূত্রগুলো নিয়ে এসো।',
+    };
+  }
+
+  if (chapterId === 3) {
+    if (target === 'tea_owner') {
+      return {
+        target,
+        speaker: 'বাগান মোড়ের দোকানদার',
+        source: 'fallback',
+        answer:
+          'বৃষ্টি নামলেই রফিক দোকানের পেছনের গলি হয়ে পাথরের জেটিতে যায়। সবুজ চা-গাছের সারির আড়ালে থাকলে ওরা সহজে টের পাবে না।',
+      };
+    }
+    if (target === 'police') {
+      return {
+        target,
+        speaker: 'ওসি ফারুক',
+        source: 'fallback',
+        answer:
+          'এই হাওর রুটটি বড় শহরের নেটওয়ার্কের সাথে যুক্ত। নিরাপদে থেকে ছবি ও রসিদ খাতা সংগ্রহ করে জমা দাও—আর নাহিদের পাশে সবাই মিলে দাঁড়াতে হবে।',
+      };
+    }
+    return {
+      target,
+      speaker: 'জলিল চাচা',
+      source: 'fallback',
+      answer:
+        'বৃষ্টিভেজা সন্ধ্যায় চা-গাছের সারির আড়ালে থাকলে তুমি নিরাপদ থাকবে। নাহিদকে ভয় থেকে মুক্তি দিতে আমাদের শান্তভাবে প্রমাণ সংগ্রহ করতে হবে।',
+    };
+  }
+
+  // Chapter 1 default (OC Kamal unified!)
   if (target === 'tea_owner') {
     if (q.includes('সাব্বির')) {
       return {
@@ -312,7 +485,6 @@ function buildFallbackReply(
     };
   }
 
-  // Headmaster Shafiqul Sir
   if (q.includes('পথ') || q.includes('নিরাপদ')) {
     return {
       target,
@@ -327,9 +499,10 @@ function buildFallbackReply(
       target,
       speaker: 'শফিকুল স্যার',
       source: 'fallback',
-      answer: hasPhoto && clueCount >= 2
-        ? 'চমৎকার কাজ করেছ! ছবি ও দুটি সূত্রই পাওয়া গেছে—এখনই আমার কাছে বা পুলিশ ফাঁড়িতে ওসি কামালের কাছে এসে জমা দাও।'
-        : 'খেয়াঘাটের ছবি ও দুটি গোপন সূত্র হাতে এলেই আমাদের প্রমাণ পূর্ণ হবে। ধৈর্য ধরে লুকিয়ে এগিয়ে যাও, কোনো তাড়াহুড়ো কোরো না।',
+      answer:
+        hasPhoto && clueCount >= 2
+          ? 'চমৎকার কাজ করেছ! ছবি ও দুটি সূত্রই পাওয়া গেছে—এখনই আমার কাছে বা পুলিশ ফাঁড়িতে ওসি কামালের কাছে এসে জমা দাও।'
+          : 'খেয়াঘাটের ছবি ও দুটি গোপন সূত্র হাতে এলেই আমাদের প্রমাণ পূর্ণ হবে। ধৈর্য ধরে লুকিয়ে এগিয়ে যাও, কোনো তাড়াহুড়ো কোরো না।',
     };
   }
   return {
@@ -342,6 +515,7 @@ function buildFallbackReply(
 }
 
 export async function askInvestigator(payload: {
+  chapterId: ChapterId;
   target: InvestigatorTarget;
   question: string;
   hasPhoto: boolean;
@@ -370,6 +544,7 @@ export async function askInvestigator(payload: {
     }
 
     const fallback = buildFallbackReply(
+      payload.chapterId,
       payload.target,
       payload.question,
       payload.hasPhoto,
@@ -385,6 +560,7 @@ export async function askInvestigator(payload: {
   } catch {
     return {
       ...buildFallbackReply(
+        payload.chapterId,
         payload.target,
         payload.question,
         payload.hasPhoto,

@@ -8,25 +8,29 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { ActionDock } from './components/ActionDock';
+import { BangladeshMapModal } from './components/BangladeshMapModal';
 import {
   CaughtModal,
   DialogueModal,
   EvidenceLogModal,
+  RescueChoiceModal,
   RulesModal,
   TitleOverlay,
   VictoryModal,
 } from './components/GameModals';
 import { TouchControls } from './components/TouchControls';
+import { CHAPTER_CONFIGS } from './game/chapters';
 import { GameEngine } from './game/engine';
-import { loadProgress, saveProgress } from './game/storage';
+import { getTotalCampaignTrust, loadProgress, saveProgress } from './game/storage';
 import {
   ActiveDialogue,
+  ChapterId,
   ClueNote,
   EvidencePhoto,
   GamePhase,
   HudSnapshot,
-  MISSION_LABELS,
   MissionStep,
+  RescueChoiceOption,
   SavedProgress,
   toBengaliDigits,
 } from './game/types';
@@ -34,6 +38,7 @@ import { BengaliVoiceManager } from './game/voice';
 
 const INITIAL_HUD: HudSnapshot = {
   phase: GamePhase.TITLE,
+  activeChapterId: 1,
   missionStep: MissionStep.TALK_HEADMASTER,
   suspicion: 0,
   peakSuspicion: 0,
@@ -56,6 +61,18 @@ const INITIAL_HUD: HudSnapshot = {
   elapsedSeconds: 0,
 };
 
+interface VictoryState {
+  chapterId: ChapterId;
+  peakSuspicion: number;
+  elapsedSeconds: number;
+  trustEarned: number;
+  outcomeTitle: string;
+  outcomeSummary: string;
+  awarenessMessage: string;
+  photo: EvidencePhoto | null;
+  clues: ClueNote[];
+}
+
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const minimapRef = useRef<HTMLCanvasElement>(null);
@@ -67,6 +84,7 @@ export default function App() {
     const initial = loadProgress();
     return {
       ...INITIAL_HUD,
+      activeChapterId: initial.lastChapterId,
       muted: initial.muted,
       masterVolume: initial.masterVolume,
     };
@@ -78,12 +96,14 @@ export default function App() {
   const [serverTtsAvailable, setServerTtsAvailable] = useState<boolean>(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [voiceSource, setVoiceSource] = useState<'tts' | 'browser' | 'none'>('none');
-  const [victoryStats, setVictoryStats] = useState<{
+  const [pendingCompletion, setPendingCompletion] = useState<{
+    chapterId: ChapterId;
     peakSuspicion: number;
     elapsedSeconds: number;
     photo: EvidencePhoto | null;
     clues: ClueNote[];
   } | null>(null);
+  const [victoryStats, setVictoryStats] = useState<VictoryState | null>(null);
 
   const persist = useCallback((updater: (prev: SavedProgress) => SavedProgress) => {
     setSavedProgress((prev) => {
@@ -92,6 +112,75 @@ export default function App() {
       return next;
     });
   }, []);
+
+  const commitChapterCompletion = useCallback(
+    (
+      payload: {
+        chapterId: ChapterId;
+        peakSuspicion: number;
+        elapsedSeconds: number;
+        photo: EvidencePhoto | null;
+        clues: ClueNote[];
+      },
+      choice?: RescueChoiceOption
+    ) => {
+      const ch = CHAPTER_CONFIGS[payload.chapterId];
+      const trustEarned = choice ? choice.trustDelta : ch.defaultTrust;
+      const choiceId = choice ? choice.id : 'default';
+
+      setVictoryStats({
+        chapterId: payload.chapterId,
+        peakSuspicion: payload.peakSuspicion,
+        elapsedSeconds: payload.elapsedSeconds,
+        trustEarned,
+        outcomeTitle: choice ? choice.outcomeTitle : ch.defaultOutcomeTitle,
+        outcomeSummary: choice ? choice.outcomeSummary : ch.defaultOutcomeSummary,
+        awarenessMessage: choice ? choice.awarenessMessage : ch.defaultAwarenessMessage,
+        photo: payload.photo,
+        clues: payload.clues,
+      });
+
+      persist((prev) => {
+        const stealthScore = Math.max(0, 100 - payload.peakSuspicion);
+        const existing = prev.chapters[payload.chapterId];
+        const nextChapter = {
+          completed: true,
+          bestStealthScore: Math.max(existing.bestStealthScore, stealthScore),
+          bestTimeSeconds:
+            existing.bestTimeSeconds === null
+              ? payload.elapsedSeconds
+              : Math.min(existing.bestTimeSeconds, payload.elapsedSeconds),
+          trustEarned: Math.max(existing.trustEarned, trustEarned),
+          choiceId,
+          savedPhoto: payload.photo ?? existing.savedPhoto,
+          savedClueIds: payload.clues.filter((c) => c.collected).map((c) => c.id),
+        };
+
+        const isCh1 = payload.chapterId === 1;
+        return {
+          ...prev,
+          chapterCompleted: prev.chapterCompleted || isCh1,
+          bestStealthScore: isCh1
+            ? Math.max(prev.bestStealthScore, stealthScore)
+            : prev.bestStealthScore,
+          bestTimeSeconds: isCh1
+            ? prev.bestTimeSeconds === null
+              ? payload.elapsedSeconds
+              : Math.min(prev.bestTimeSeconds, payload.elapsedSeconds)
+            : prev.bestTimeSeconds,
+          savedPhoto: isCh1 ? payload.photo ?? prev.savedPhoto : prev.savedPhoto,
+          savedClueIds: isCh1 ? nextChapter.savedClueIds : prev.savedClueIds,
+          chapters: {
+            ...prev.chapters,
+            [payload.chapterId]: nextChapter,
+          },
+          lastChapterId: payload.chapterId,
+          timesPlayed: prev.timesPlayed + 1,
+        };
+      });
+    },
+    [persist]
+  );
 
   useEffect(() => {
     const voice = new BengaliVoiceManager();
@@ -115,26 +204,17 @@ export default function App() {
         onDialogueChange: (active) => setDialogue(active),
         onShutterFlash: () => setShutterKey((k) => k + 1),
         onChapterComplete: (payload) => {
-          setVictoryStats(payload);
-          persist((prev) => {
-            const stealthScore = Math.max(0, 100 - payload.peakSuspicion);
-            return {
-              ...prev,
-              chapterCompleted: true,
-              bestStealthScore: Math.max(prev.bestStealthScore, stealthScore),
-              bestTimeSeconds:
-                prev.bestTimeSeconds === null
-                  ? payload.elapsedSeconds
-                  : Math.min(prev.bestTimeSeconds, payload.elapsedSeconds),
-              savedPhoto: payload.photo ?? prev.savedPhoto,
-              savedClueIds: payload.clues.filter((c) => c.collected).map((c) => c.id),
-              timesPlayed: prev.timesPlayed + 1,
-            };
-          });
+          const ch = CHAPTER_CONFIGS[payload.chapterId];
+          if (ch.rescueChoice) {
+            setPendingCompletion(payload);
+          } else {
+            commitChapterCompletion(payload);
+          }
         },
       },
       initial.muted,
-      initial.masterVolume
+      initial.masterVolume,
+      initial.lastChapterId
     );
 
     engineRef.current = engine;
@@ -145,9 +225,8 @@ export default function App() {
       engine.destroy();
       engineRef.current = null;
     };
-  }, [persist]);
+  }, [commitChapterCompletion]);
 
-  // Speak Bengali dialogue line whenever active line changes
   const speakActiveLine = useCallback(
     (active: ActiveDialogue | null) => {
       const voice = voiceRef.current;
@@ -197,20 +276,55 @@ export default function App() {
   const handleStart = useCallback(() => {
     closeMenus();
     setVictoryStats(null);
+    setPendingCompletion(null);
     engineRef.current?.startNewGame();
   }, []);
 
   const handleRetry = useCallback(() => {
     closeMenus();
     setVictoryStats(null);
+    setPendingCompletion(null);
     engineRef.current?.restartMission();
   }, []);
 
   const handleTitle = useCallback(() => {
     closeMenus();
     voiceRef.current?.stop();
+    setPendingCompletion(null);
     engineRef.current?.returnToTitle();
   }, []);
+
+  const handleOpenMap = useCallback(() => {
+    closeMenus();
+    voiceRef.current?.stop();
+    engineRef.current?.openMap();
+  }, []);
+
+  const handleCloseMap = useCallback(() => {
+    engineRef.current?.closeMap();
+  }, []);
+
+  const handleSelectChapter = useCallback(
+    (chapterId: ChapterId) => {
+      closeMenus();
+      voiceRef.current?.stop();
+      setVictoryStats(null);
+      setPendingCompletion(null);
+      persist((prev) => ({ ...prev, lastChapterId: chapterId }));
+      engineRef.current?.loadChapter(chapterId, true);
+    },
+    [persist]
+  );
+
+  const handleRescueChoice = useCallback(
+    (option: RescueChoiceOption) => {
+      if (!pendingCompletion) return;
+      commitChapterCompletion(pendingCompletion, option);
+      setPendingCompletion(null);
+      engineRef.current?.enterVictoryPhase();
+    },
+    [pendingCompletion, commitChapterCompletion]
+  );
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = engineRef.current?.toggleMute() ?? false;
@@ -290,6 +404,7 @@ export default function App() {
     engineRef.current?.closeRules();
   }, []);
 
+  const activeChapter = CHAPTER_CONFIGS[hud.activeChapterId];
   const suspicionInt = Math.round(hud.suspicion);
   const suspicionStatus =
     suspicionInt >= 70
@@ -313,14 +428,14 @@ export default function App() {
           borderColor: 'border-[#10b981]/55',
         };
 
-  const missionInfo = MISSION_LABELS[hud.missionStep];
+  const missionInfo = activeChapter.missionLabels[hud.missionStep];
   const totalCollectedCount = hud.cluesCollected + (hud.hasPhoto ? 1 : 0);
   const totalRequiredCount = hud.totalClues + 1;
-  const isPlayOverlayVisible = hud.phase !== GamePhase.TITLE;
+  const isPlayOverlayVisible = hud.phase !== GamePhase.TITLE && hud.phase !== GamePhase.MAP;
+  const totalCampaignTrust = getTotalCampaignTrust(savedProgress);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#0e1514]">
-      {/* Live 2D Rural Bengal Canvas */}
       <canvas
         ref={canvasRef}
         onClick={closeMenus}
@@ -328,7 +443,6 @@ export default function App() {
         aria-label="নীরব প্রহরী গেম স্ক্রিন"
       />
 
-      {/* Camera Shutter Flash */}
       {shutterKey > 0 && (
         <div
           key={shutterKey}
@@ -336,10 +450,8 @@ export default function App() {
         />
       )}
 
-      {/* Uncluttered High-Contrast Dusk Glassmorphism Top Bar */}
       {isPlayOverlayVisible && (
         <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-3 md:gap-3 md:px-5 md:pt-4">
-          {/* LEFT: Suspicion Meter + Compact Mission Objective Card */}
           <div className="pointer-events-auto flex flex-col gap-2 sm:flex-row sm:items-stretch">
             <div
               className={`flex min-w-[148px] flex-col justify-center rounded-xl border-2 ${suspicionStatus.borderColor} bg-[#0a101c]/90 px-3.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.48)] backdrop-blur-md sm:min-w-[195px]`}
@@ -358,7 +470,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="max-w-[54vw] rounded-xl border-2 border-[#f4efe6]/18 bg-[#0a101c]/90 px-3.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.48)] backdrop-blur-md sm:max-w-[260px]">
+            <div className="max-w-[54vw] rounded-xl border-2 border-[#f4efe6]/18 bg-[#0a101c]/90 px-3.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.48)] backdrop-blur-md sm:max-w-[270px]">
               <p className="text-[11px] font-bold text-[#fbbf24]">
                 {missionInfo.stepNum} · {missionInfo.title}
               </p>
@@ -368,10 +480,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* RIGHT: Distinct Labeled Quick-Menu Buttons + Corner Minimap */}
           <div className="pointer-events-auto flex flex-col items-end gap-2">
             <div className="flex flex-wrap items-center justify-end gap-1.5 md:gap-2">
-              {/* প্রমাণ নোট */}
               <button
                 type="button"
                 onClick={handleOpenEvidence}
@@ -384,7 +494,6 @@ export default function App() {
                 </span>
               </button>
 
-              {/* সাউন্ড */}
               <div className="relative">
                 <button
                   type="button"
@@ -437,13 +546,12 @@ export default function App() {
                       />
                     </div>
                     <p className="mt-2 text-[10px] leading-snug text-[#94a3b8]">
-                      মেঘনার ঢেউ, পাখি, ঝিঁঝিঁপোকা, বাঁশির সুর ও পদক্ষেপের শব্দ।
+                      নদী ও খালের ঢেউ, পাখি, ঝিঁঝিঁপোকা, বাঁশির সুর ও পদক্ষেপের শব্দ।
                     </p>
                   </div>
                 )}
               </div>
 
-              {/* ভয়েস */}
               <div className="relative">
                 <button
                   type="button"
@@ -505,7 +613,6 @@ export default function App() {
                 )}
               </div>
 
-              {/* নিয়ম (?) */}
               <button
                 type="button"
                 onClick={handleOpenRules}
@@ -516,25 +623,23 @@ export default function App() {
               </button>
             </div>
 
-            {/* Corner Minimap */}
             <div className="hidden overflow-hidden rounded-xl border-2 border-[#f4efe6]/20 bg-[#0a101c]/90 p-1.5 shadow-xl backdrop-blur-md sm:block">
               <canvas
                 ref={minimapRef}
                 width={156}
                 height={95}
                 className="block rounded-md"
-                aria-label="গ্রামের মিনিম্যাপ"
+                aria-label="এলাকার মিনিম্যাপ"
               />
               <div className="flex items-center justify-between px-1 pt-1 text-[10px] font-medium text-[#cbd5e1]">
-                <span>মিনিম্যাপ</span>
-                <span>মেঘনা পাড় →</span>
+                <span>{activeChapter.codeLabel}</span>
+                <span>{activeChapter.waterLabel}</span>
               </div>
             </div>
           </div>
         </header>
       )}
 
-      {/* Brief Dynamic Hint Toast */}
       {hud.phase === GamePhase.PLAYING && hud.toastText && (
         <div className="pointer-events-none fixed inset-x-0 top-24 z-20 flex justify-center px-4 md:top-20">
           <div className="rounded-xl border-2 border-[#fbbf24]/50 bg-[#0a101c]/92 px-4 py-2 text-center text-xs font-semibold text-[#fde68a] shadow-xl backdrop-blur-md md:text-sm">
@@ -543,7 +648,6 @@ export default function App() {
         </div>
       )}
 
-      {/* PC-First Bottom Center Action Dock */}
       {hud.phase === GamePhase.PLAYING && (
         <ActionDock
           isSneaking={hud.isSneaking}
@@ -559,7 +663,6 @@ export default function App() {
         />
       )}
 
-      {/* Mobile Touch Controls (auto-shown on mobile, optional toggle on desktop) */}
       {hud.phase === GamePhase.PLAYING && (
         <TouchControls
           isSneaking={hud.isSneaking}
@@ -574,9 +677,22 @@ export default function App() {
         />
       )}
 
-      {/* Overlays & Modals */}
       {hud.phase === GamePhase.TITLE && (
-        <TitleOverlay savedProgress={savedProgress} onStart={handleStart} />
+        <TitleOverlay
+          activeChapterId={hud.activeChapterId}
+          savedProgress={savedProgress}
+          onStart={handleStart}
+          onOpenMap={handleOpenMap}
+        />
+      )}
+
+      {hud.phase === GamePhase.MAP && (
+        <BangladeshMapModal
+          activeChapterId={hud.activeChapterId}
+          savedProgress={savedProgress}
+          onSelectChapter={handleSelectChapter}
+          onClose={handleCloseMap}
+        />
       )}
 
       {hud.phase === GamePhase.DIALOGUE && dialogue && (
@@ -593,28 +709,45 @@ export default function App() {
 
       {hud.phase === GamePhase.EVIDENCE_LOG && (
         <EvidenceLogModal
+          chapterId={hud.activeChapterId}
           photo={hud.photo}
           clues={hud.clues}
           onClose={handleCloseEvidence}
         />
       )}
 
-      {hud.phase === GamePhase.RULES && <RulesModal onClose={handleCloseRules} />}
+      {hud.phase === GamePhase.RULES && (
+        <RulesModal
+          chapterId={hud.activeChapterId}
+          onOpenMap={handleOpenMap}
+          onClose={handleCloseRules}
+        />
+      )}
 
       {hud.phase === GamePhase.CAUGHT && (
-        <CaughtModal
-          hint={hud.caughtHint}
-          onRetry={handleRetry}
-          onTitle={handleTitle}
+        <CaughtModal hint={hud.caughtHint} onRetry={handleRetry} onTitle={handleTitle} />
+      )}
+
+      {hud.phase === GamePhase.RESCUE_CHOICE && pendingCompletion && (
+        <RescueChoiceModal
+          chapterId={pendingCompletion.chapterId}
+          onChoose={handleRescueChoice}
         />
       )}
 
       {hud.phase === GamePhase.VICTORY && victoryStats && (
         <VictoryModal
+          chapterId={victoryStats.chapterId}
           peakSuspicion={victoryStats.peakSuspicion}
           elapsedSeconds={victoryStats.elapsedSeconds}
+          trustEarned={victoryStats.trustEarned}
+          totalCampaignTrust={totalCampaignTrust}
+          outcomeTitle={victoryStats.outcomeTitle}
+          outcomeSummary={victoryStats.outcomeSummary}
+          awarenessMessage={victoryStats.awarenessMessage}
           photo={victoryStats.photo}
           clues={victoryStats.clues}
+          onOpenMap={handleOpenMap}
           onReplay={handleRetry}
           onTitle={handleTitle}
         />
